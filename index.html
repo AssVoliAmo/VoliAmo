@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoloVela Live</title>
+<meta name="theme-color" content="#0f2233">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: strumento di bordo, sobrio e leggibile al sole
+   IDEA: la carta di volo a vela svizzera con il traffico vivo sopra
+   PICTURE: la mappa a tutto schermo; il pannello è la "kneeboard"
+   COLOUR: bianco carta, inchiostro blu notte, rosso segnale svizzero; colori per tipo di aeromobile
+   TYPE/LAYOUT: Barlow Condensed per cifre e titoli, Barlow per il testo; pannello a destra, foglio in basso su telefono */
+:root{--bg:#fff;--ink:#14202b;--mute:#5b6773;--line:#dfe3e8;--red:#e4002b;--panel:rgba(255,255,255,.97);
+  --c-glider:#0a6ed1;--c-para:#e8590c;--c-hang:#c2255c;--c-power:#2b2b2b;--c-heli:#7048e8;--c-jet:#495057;--c-drone:#2f9e44;--c-other:#868e96}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--ink:#e8edf2;--mute:#9aa6b2;--line:#2a3542;--panel:rgba(15,23,32,.97);--c-power:#e9ecef;--c-jet:#adb5bd}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#e9eef2}
+.top{position:fixed;z-index:1000;top:max(10px,env(safe-area-inset-top));left:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 380px)}
+.brand{background:var(--panel);border-radius:10px;padding:6px 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);font:700 20px/1 "Barlow Condensed";letter-spacing:.3px}
+.brand b{color:var(--red)}
+.pill{background:var(--panel);border-radius:999px;padding:5px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#adb5bd}.dot.ok{background:#2f9e44}.dot.err{background:var(--red)}.dot.wait{background:#f59f00}
+#panel{position:fixed;z-index:1000;top:0;right:0;bottom:0;width:360px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;color:var(--mute);font:600 15px Barlow;padding:12px 4px;min-height:46px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.pane{overflow:auto;padding:14px 16px 24px;flex:1;display:none}.pane.on{display:block}
+h2{font:700 22px/1.1 "Barlow Condensed";margin:4px 0 10px}
+h3{font:600 13px Barlow;color:var(--mute);margin:16px 0 6px}
+label.row{display:flex;align-items:center;gap:10px;padding:7px 0;min-height:40px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+input[type=range]{width:100%;accent-color:var(--red)}
+input[type=text],select{width:100%;font:16px Barlow;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.btn{font:600 15px Barlow;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.btn.primary{background:var(--red);color:#fff;border-color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.list .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .sub{color:var(--mute);font-size:13px}
+.num{font:700 18px/1 "Barlow Condensed";text-align:right;white-space:nowrap}
+.num small{display:block;font:500 12px Barlow;color:var(--mute);margin-top:3px}
+.warn{background:#fff4e6;color:#7a3e00;border-left:4px solid #f59f00;padding:10px 12px;border-radius:6px;font-size:13.5px;margin:6px 0 12px}
+@media (prefers-color-scheme:dark){.warn{background:#2b2111;color:#ffd8a8}}
+.met{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.met div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.met b{display:block;font:700 22px/1.1 "Barlow Condensed"}
+.met span{font-size:12.5px;color:var(--mute)}
+table.w{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+table.w td,table.w th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.w th:first-child,table.w td:first-child{text-align:left}
+.empty{color:var(--mute);padding:14px 0}
+.foot{font-size:12px;color:var(--mute);margin-top:18px}
+.foot a{color:inherit}
+/* marker */
+.ac{position:relative}
+.ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.55))}
+.ac .lb{position:absolute;left:14px;top:-9px;background:rgba(255,255,255,.92);color:#14202b;font:600 11.5px/1.2 Barlow;padding:1px 5px;border-radius:4px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.ac.old{opacity:.45}
+.me{width:16px;height:16px;border-radius:50%;background:#0a6ed1;border:3px solid #fff;box-shadow:0 0 0 2px #0a6ed1}
+#toggle{display:none}
+@media (max-width:760px){
+  .top{max-width:calc(100% - 20px)}
+  #panel{top:auto;left:0;width:auto;height:46vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom);transition:height .25s}
+  #panel.min{height:96px}
+  #toggle{display:block;position:absolute;top:-34px;right:10px;border-radius:999px;min-height:30px;padding:4px 12px;font-size:13px}
+  .leaflet-bottom{bottom:46vh}
+}
+@media (prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
+
+<div class="top">
+  <div class="brand">Volo<b>Vela</b> Live</div>
+  <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
+  <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
+  <div class="pill" id="clock">–</div>
+</div>
+
+<aside id="panel">
+  <button class="btn" id="toggle" type="button">Riduci</button>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="p-traffic">Traffico</button>
+    <button role="tab" aria-selected="false" data-p="p-meteo">Meteo</button>
+    <button role="tab" aria-selected="false" data-p="p-maps">Carte</button>
+    <button role="tab" aria-selected="false" data-p="p-set">Impost.</button>
+  </div>
+
+  <section class="pane on" id="p-traffic">
+    <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
+    <h2 id="tr-title">Traffico vicino</h2>
+    <ul class="list" id="tr-list"><li class="empty">In attesa dei dati…</li></ul>
+    <h3>Mostra</h3>
+    <div id="type-filters"></div>
+    <h3>Quota massima mostrata: <span id="altmax-v"></span></h3>
+    <input type="range" id="altmax" min="1000" max="13000" step="500" value="13000" aria-label="Quota massima">
+  </section>
+
+  <section class="pane" id="p-meteo">
+    <h2 id="mt-title">Meteo al centro mappa</h2>
+    <p class="sub" style="color:var(--mute);margin-top:-4px">Modello ICON (DWD) via Open-Meteo. Sposta la mappa e premi aggiorna.</p>
+    <button class="btn primary" id="mt-go" type="button">Aggiorna per questo punto</button>
+    <div id="mt-out" style="margin-top:12px"></div>
+  </section>
+
+  <section class="pane" id="p-maps">
+    <h2>Carte</h2>
+    <h3>Sfondo</h3>
+    <select id="base">
+      <option value="ch.swisstopo.pixelkarte-farbe">Carta nazionale swisstopo</option>
+      <option value="ch.swisstopo.pixelkarte-grau">Carta nazionale grigia</option>
+      <option value="ch.swisstopo.swissimage">Immagine aerea SWISSIMAGE</option>
+      <option value="osm">OpenStreetMap (fuori CH)</option>
+    </select>
+    <h3>Sovrapposizioni ufficiali UFAC/BAZL</h3>
+    <label class="row"><input type="checkbox" data-ov="ch.bazl.segelflugkarte" checked> Carta volo a vela 1:300 000</label>
+    <label class="row"><input type="checkbox" data-ov="ch.bazl.luftfahrtkarten-icao"> Carta aeronautica ICAO 1:500 000</label>
+    <label class="row"><input type="checkbox" data-ov="ch.bazl.luftfahrthindernis"> Ostacoli alla navigazione aerea</label>
+    <h3>Opacità sovrapposizioni</h3>
+    <input type="range" id="ovop" min="0.2" max="1" step="0.05" value="0.75" aria-label="Opacità">
+    <p class="foot">Le carte ufficiali valgono solo nella loro edizione in vigore: per la preparazione del volo fanno fede le pubblicazioni AIP/skybriefing.</p>
+  </section>
+
+  <section class="pane" id="p-set">
+    <h2>Impostazioni</h2>
+    <h3>Indirizzo del tuo proxy (Cloudflare Worker)</h3>
+    <input type="text" id="proxy" placeholder="https://volovela.tuonome.workers.dev" autocomplete="off" spellcheck="false">
+    <p class="sub" style="color:var(--mute)">Serve perché OGN e alcune fonti non permettono l'accesso diretto dal browser. Vedi LEGGIMI.</p>
+    <h3>Aggiornamento ogni</h3>
+    <select id="every"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
+    <h3>Unità quota</h3>
+    <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
+    <label class="row"><input type="checkbox" id="trails" checked> Scie (ultimi minuti)</label>
+    <label class="row"><input type="checkbox" id="labels" checked> Etichette con quota e variometro</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" id="locate" type="button">Centra su di me</button>
+      <button class="btn" id="save" type="button">Salva</button>
+    </div>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), carte © swisstopo / UFAC. Uso personale, non commerciale.</p>
+  </section>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- configurazione ---------- */
+const TYPES = {
+  glider:{n:'Alianti',c:'--c-glider'}, para:{n:'Parapendii',c:'--c-para'}, hang:{n:'Deltaplani',c:'--c-hang'},
+  power:{n:'Aerei a motore',c:'--c-power'}, heli:{n:'Elicotteri',c:'--c-heli'}, jet:{n:'Linea / jet',c:'--c-jet'},
+  drone:{n:'Droni',c:'--c-drone'}, other:{n:'Altro (palloni, paracadutisti…)',c:'--c-other'}
+};
+// codici tipo OGN/FLARM -> categoria
+const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'};
+const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+const S = Object.assign({proxy:'', every:10, unit:'m', trails:true, labels:true, altmax:13000,
+  show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
+  ov:{'ch.bazl.segelflugkarte':true}, ovop:0.75, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
+const save = () => { try { store?.setItem('vv', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- mappa ---------- */
+const map = L.map('map', {zoomControl:true, attributionControl:true}).setView([S.view[0], S.view[1]], S.view[2]);
+const wmts = (layer, ts, fmt, opt={}) => L.tileLayer(`https://wmts.geo.admin.ch/1.0.0/${layer}/default/${ts}/3857/{z}/{x}/{y}.${fmt}`,
+  Object.assign({attribution:'© swisstopo', maxZoom:18}, opt));
+let stamps = {}; // timestamp per layer (alcune carte BAZL non usano "current")
+let base, overlays = {};
+const BASES = {
+  'ch.swisstopo.pixelkarte-farbe':['jpeg',{maxNativeZoom:18}], 'ch.swisstopo.pixelkarte-grau':['jpeg',{maxNativeZoom:18}],
+  'ch.swisstopo.swissimage':['jpeg',{maxNativeZoom:19,maxZoom:19}]
+};
+const OVS = {'ch.bazl.segelflugkarte':'png','ch.bazl.luftfahrtkarten-icao':'png','ch.bazl.luftfahrthindernis':'png'};
+function setBase(id){
+  if (base) map.removeLayer(base);
+  base = id === 'osm'
+    ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})
+    : wmts(id, stamps[id] || 'current', BASES[id][0], BASES[id][1]);
+  base.addTo(map); base.bringToBack(); S.base = id;
+}
+function setOv(id, on){
+  if (overlays[id]) { map.removeLayer(overlays[id]); delete overlays[id]; }
+  if (on) overlays[id] = wmts(id, stamps[id] || 'current', OVS[id], {opacity:S.ovop, maxNativeZoom:14, zIndex:5}).addTo(map);
+  S.ov[id] = on;
+}
+function applyMaps(){ setBase(S.base); for (const id in OVS) setOv(id, !!S.ov[id]); }
+// leggi i timestamp ufficiali delle carte (se non riesce, usa "current")
+fetch('https://api3.geo.admin.ch/rest/services/api/MapServer/layersConfig?lang=it').then(r=>r.json()).then(cfg=>{
+  for (const id of [...Object.keys(BASES), ...Object.keys(OVS)]) { const t = cfg[id]?.timestamps; if (t && t.length) stamps[id] = t[0]; }
+  applyMaps();
+}).catch(()=>{});
+applyMaps();
+
+/* ---------- traffico ---------- */
+const layer = L.layerGroup().addTo(map), trailLayer = L.layerGroup().addTo(map);
+const ac = new Map(); // id -> {..., hist:[[lat,lon,t]]}
+let me = null, meMarker = null;
+const fmtAlt = m => S.unit === 'ft' ? `${Math.round(m*3.28084/10)*10} ft` : `${Math.round(m/10)*10} m`;
+const kmDist = (a,b,c,d) => { const R=6371, r=Math.PI/180, x=(d-b)*r*Math.cos((a+c)/2*r), y=(c-a)*r; return R*Math.hypot(x,y); };
+const proxyBase = () => (S.proxy || '').trim().replace(/\/+$/,'');
+
+function svgFor(cat, color){
+  const shapes = {
+    glider:'<path d="M14 3 L15.4 12 L27 14.2 L27 15.8 L15.3 15.6 L15 22 L18 23.5 L18 24.6 L10 24.6 L10 23.5 L13 22 L12.7 15.6 L1 15.8 L1 14.2 L12.6 12 Z"/>',
+    para:'<path d="M3 10 Q14 1 25 10 L22 12 Q14 6 6 12 Z"/><circle cx="14" cy="21" r="3.2"/><path d="M6 12 L13 19 M22 12 L15 19" stroke="currentColor" stroke-width="1.2" fill="none"/>',
+    hang:'<path d="M14 4 L26 20 L14 16 L2 20 Z"/><circle cx="14" cy="21" r="2.6"/>',
+    heli:'<circle cx="14" cy="14" r="5"/><path d="M14 19 L14 27 M3 9 L25 19 M25 9 L3 19" stroke="currentColor" stroke-width="2" fill="none"/>',
+    drone:'<rect x="11" y="11" width="6" height="6" rx="1"/><circle cx="6" cy="6" r="3.5"/><circle cx="22" cy="6" r="3.5"/><circle cx="6" cy="22" r="3.5"/><circle cx="22" cy="22" r="3.5"/>',
+    def:'<path d="M14 2 L16 11 L26 15 L26 17 L16 15 L15.5 22 L19 24.5 L19 26 L9 26 L9 24.5 L12.5 22 L12 15 L2 17 L2 15 L12 11 Z"/>'
+  };
+  return `<svg viewBox="0 0 28 28" style="color:${color};fill:${color};stroke:#fff;stroke-width:.8">${shapes[cat] || shapes.def}</svg>`;
+}
+
+function upsert(o){
+  const prev = ac.get(o.id);
+  const hist = prev ? prev.hist : [];
+  const last = hist[hist.length-1];
+  if (!last || last[0] !== o.lat || last[1] !== o.lon) hist.push([o.lat, o.lon, Date.now()]);
+  while (hist.length && Date.now() - hist[0][2] > 10*60*1000) hist.shift();
+  ac.set(o.id, Object.assign(prev || {}, o, {hist, seenAt: Date.now() - (o.age||0)*1000}));
+}
+
+async function getJSONorText(url, asText){
+  const r = await fetch(url, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return asText ? r.text() : r.json();
+}
+
+async function loadOGN(b){
+  const q = `b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}`;
+  const url = proxyBase() ? `${proxyBase()}/ogn?${q}` : `https://live.glidernet.org/lxml.php?a=0&${q}`;
+  const xml = new DOMParser().parseFromString(await getJSONorText(url, true), 'text/xml');
+  let n = 0;
+  for (const m of xml.getElementsByTagName('m')) {
+    const f = (m.getAttribute('a') || '').split(',');
+    // formato ogn-live: lat,lon,cn,reg,alt(m),ora,età(s),rotta,velocità(km/h),vario(m/s),tipo,ricevitore,id
+    const lat = parseFloat(f[0]), lon = parseFloat(f[1]);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    const t = parseInt(f[10], 10);
+    upsert({id:'o' + (f[12] || f[3] || f[2]), src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
+      alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
+      age:parseFloat(f[6]) || 0, cat:OGN_T[t] || 'other'});
+    n++;
+  }
+  return n;
+}
+
+async function loadADSB(c, radKm){
+  const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
+  const p = `${c.lat.toFixed(4)}/lon/${c.lng.toFixed(4)}/dist/${nm}`;
+  const url = proxyBase() ? `${proxyBase()}/adsb?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}` : `https://api.adsb.lol/v2/lat/${p}`;
+  const d = await getJSONorText(url);
+  let n = 0;
+  for (const a of (d.ac || d.aircraft || [])) {
+    if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
+    const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
+    const catCode = a.category || '';
+    const cat = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
+      : /^A[3-5]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
+    upsert({id:'a' + a.hex, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
+      alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
+      age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
+    n++;
+  }
+  return n;
+}
+
+function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== undefined) $('n-' + id).textContent = n; }
+
+async function tick(){
+  const b = map.getBounds().pad(0.15), c = map.getCenter();
+  const radKm = kmDist(c.lat, c.lng, b.getNorth(), b.getEast());
+  status('ogn','wait'); status('adsb','wait');
+  const [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
+  o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
+  a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
+  if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
+  for (const [k, v] of ac) if (Date.now() - v.seenAt > 5*60*1000) ac.delete(k);
+  $('clock').textContent = new Date().toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  render();
+}
+
+function render(){
+  layer.clearLayers(); trailLayer.clearLayers();
+  const ref = me || map.getCenter();
+  const rows = [];
+  for (const v of ac.values()) {
+    if (!S.show[v.cat] || v.alt > S.altmax) continue;
+    const color = css(TYPES[v.cat].c);
+    const old = Date.now() - v.seenAt > 60*1000;
+    const vz = isFinite(v.vz) ? (v.vz >= 0 ? '+' : '') + v.vz.toFixed(1) : '';
+    const rot = ['para','hang','heli','drone'].includes(v.cat) ? 0 : v.trk;
+    const html = `<div class="ac${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
+      (S.labels ? `<span class="lb">${esc(v.name)} · ${fmtAlt(v.alt)}${vz ? ' · ' + vz : ''}</span>` : '') + '</div>';
+    const mk = L.marker([v.lat, v.lon], {icon:L.divIcon({html, className:'', iconSize:[0,0]}), keyboard:false});
+    mk.bindPopup(`<b>${esc(v.name)}</b> ${v.reg && v.reg !== v.name ? esc(v.reg) : ''}<br>${esc(TYPES[v.cat].n)}${v.type ? ' · ' + esc(v.type) : ''}<br>` +
+      `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
+      `Fonte ${esc(v.src)} · ${Math.round((Date.now() - v.seenAt) / 1000)} s fa`);
+    layer.addLayer(mk);
+    if (S.trails && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
+    rows.push({v, color, d:kmDist(ref.lat, ref.lng, v.lat, v.lon), vz});
+  }
+  rows.sort((x, y) => x.d - y.d);
+  $('tr-title').textContent = me ? 'Traffico vicino a te' : 'Traffico vicino al centro mappa';
+  $('tr-list').innerHTML = rows.length ? rows.slice(0, 40).map(r =>
+    `<li data-id="${esc(r.v.id)}"><span class="sw" style="background:${r.color}"></span>` +
+    `<div><div class="nm">${esc(r.v.name)}</div><div class="sub">${esc(TYPES[r.v.cat].n)} · ${fmtAlt(r.v.alt)}${r.vz ? ' · ' + r.vz + ' m/s' : ''}</div></div>` +
+    `<div class="num">${r.d < 10 ? r.d.toFixed(1) : Math.round(r.d)} km<small>${Math.round(r.v.spd)} km/h</small></div></li>`).join('')
+    : '<li class="empty">Nessun traffico visibile in quest\'area (o fonti non raggiungibili).</li>';
+}
+
+$('tr-list').addEventListener('click', e => {
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  const v = ac.get(li.dataset.id); if (v) map.setView([v.lat, v.lon], Math.max(map.getZoom(), 12));
+});
+
+/* ---------- meteo (Open-Meteo, ICON) ---------- */
+async function meteo(){
+  const c = map.getCenter(), out = $('mt-out');
+  out.innerHTML = '<p class="empty">Carico…</p>';
+  const lv = [850, 700, 600, 500];
+  const hv = ['temperature_2m','dew_point_2m','cloud_cover_low','cloud_cover_mid','precipitation','cape','freezing_level_height','boundary_layer_height',
+    ...lv.flatMap(p => [`wind_speed_${p}hPa`, `wind_direction_${p}hPa`, `geopotential_height_${p}hPa`])];
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&hourly=${hv.join(',')}` +
+    `&models=icon_seamless&forecast_days=2&timezone=Europe%2FZurich&wind_speed_unit=kmh`;
+  try {
+    const d = await getJSONorText(url), h = d.hourly;
+    const now = new Date(); const pad = n => String(n).padStart(2, '0');
+    const key = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:00`;
+    let i = Math.max(0, h.time.indexOf(key));
+    const base = Math.max(0, Math.round((h.temperature_2m[i] - h.dew_point_2m[i]) * 125 / 10) * 10) + Math.round(d.elevation || 0);
+    const hours = [];
+    for (let k = i; k < Math.min(h.time.length, i + 14); k += 2) hours.push(k);
+    const dir = deg => ['N','NE','E','SE','S','SO','O','NO'][Math.round(((deg % 360) / 45)) % 8];
+    out.innerHTML = `<div class="met">
+      <div><b>${fmtAlt(base)}</b><span>base cumuli stimata (spread × 125 m)</span></div>
+      <div><b>${h.boundary_layer_height?.[i] == null ? '–' : fmtAlt(h.boundary_layer_height[i] + (d.elevation || 0))}</b><span>altezza strato limite (≈ tetto termico)</span></div>
+      <div><b>${h.freezing_level_height?.[i] == null ? '–' : fmtAlt(h.freezing_level_height[i])}</b><span>quota zero gradi</span></div>
+      <div><b>${h.cape?.[i] == null ? '–' : Math.round(h.cape[i]) + ' J/kg'}</b><span>CAPE (instabilità)</span></div>
+    </div>
+    <h3>Vento in quota, adesso</h3>
+    <table class="w"><tr><th>Livello</th><th>Quota</th><th>Vento</th></tr>
+    ${lv.map(p => `<tr><td>${p} hPa</td><td>${fmtAlt(h['geopotential_height_' + p + 'hPa'][i])}</td><td>${dir(h['wind_direction_' + p + 'hPa'][i])} ${Math.round(h['wind_speed_' + p + 'hPa'][i])} km/h</td></tr>`).join('')}
+    </table>
+    <h3>Prossime ore</h3>
+    <table class="w"><tr><th>Ora</th><th>T</th><th>Nubi basse</th><th>Pioggia</th><th>850 hPa</th></tr>
+    ${hours.map(k => `<tr><td>${h.time[k].slice(11)}</td><td>${Math.round(h.temperature_2m[k])}°</td><td>${h.cloud_cover_low[k]}%</td><td>${h.precipitation[k]} mm</td><td>${dir(h.wind_direction_850hPa[k])} ${Math.round(h.wind_speed_850hPa[k])}</td></tr>`).join('')}
+    </table>
+    <p class="foot">Punto ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)} · quota modello ${Math.round(d.elevation || 0)} m. Stime indicative, non un briefing.</p>`;
+  } catch (e) { out.innerHTML = `<p class="empty">Meteo non disponibile (${esc(e.message)}).</p>`; }
+}
+$('mt-go').addEventListener('click', meteo);
+
+/* ---------- interfaccia ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+  if (b.dataset.p === 'p-meteo' && !$('mt-out').innerHTML) meteo();
+  $('panel').classList.remove('min');
+}));
+$('type-filters').innerHTML = Object.entries(TYPES).map(([k, t]) =>
+  `<label class="row"><input type="checkbox" data-t="${k}" ${S.show[k] ? 'checked' : ''}><span class="sw" style="background:var(${t.c})"></span>${t.n}</label>`).join('');
+$('type-filters').addEventListener('change', e => { const k = e.target.dataset.t; if (k) { S.show[k] = e.target.checked; save(); render(); } });
+const altLbl = () => $('altmax-v').textContent = S.altmax >= 13000 ? 'tutte' : fmtAlt(S.altmax);
+$('altmax').value = S.altmax; altLbl();
+$('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
+$('base').value = S.base; $('base').addEventListener('change', e => { setBase(e.target.value); save(); });
+document.querySelectorAll('[data-ov]').forEach(cb => { cb.checked = !!S.ov[cb.dataset.ov];
+  cb.addEventListener('change', () => { setOv(cb.dataset.ov, cb.checked); save(); }); });
+$('ovop').value = S.ovop; $('ovop').addEventListener('input', e => { S.ovop = +e.target.value; for (const k in overlays) overlays[k].setOpacity(S.ovop); save(); });
+$('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
+let timer = null;
+const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
+$('save').addEventListener('click', () => {
+  S.proxy = $('proxy').value.trim(); S.every = +$('every').value; S.unit = $('unit').value;
+  S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart();
+  $('save').textContent = 'Salvato ✓'; setTimeout(() => $('save').textContent = 'Salva', 1500);
+});
+['unit','trails','labels'].forEach(id => $(id).addEventListener('change', () => { S.unit = $('unit').value; S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); render(); }));
+$('locate').addEventListener('click', () => {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(p => {
+    me = L.latLng(p.coords.latitude, p.coords.longitude);
+    if (!meMarker) { meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="me"></div>', className:'', iconSize:[16,16]})}).addTo(map); map.setView(me, 11); }
+    else meMarker.setLatLng(me);
+  }, () => {}, {enableHighAccuracy:true});
+});
+$('toggle').addEventListener('click', () => { const p = $('panel'); p.classList.toggle('min'); $('toggle').textContent = p.classList.contains('min') ? 'Espandi' : 'Riduci'; });
+let mv = null;
+map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(tick, 600); });
+restart();
+}
+</script>
+</body>
+</html>
