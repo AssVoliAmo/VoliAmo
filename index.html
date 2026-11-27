@@ -78,7 +78,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v0.3</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -140,7 +140,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <select id="every"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
     <h3>Unità quota</h3>
     <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
-    <label class="row"><input type="checkbox" id="trails" checked> Scie (ultimi minuti)</label>
+    <label class="row"><input type="checkbox" id="trails" checked> Scie di alianti, parapendii e deltaplani (ultimi 10 minuti)</label>
     <label class="row"><input type="checkbox" id="labels" checked> Etichette con quota e variometro</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn" id="locate" type="button">Centra su di me</button>
@@ -226,7 +226,13 @@ function upsert(o){
   const prev = ac.get(o.id);
   const hist = prev ? prev.hist : [];
   const last = hist[hist.length-1];
-  if (!last || last[0] !== o.lat || last[1] !== o.lon) hist.push([o.lat, o.lon, Date.now()]);
+  if (last) {
+    // salto impossibile (identità confusa o dato errato): ricomincia la scia
+    const dKm = kmDist(last[0], last[1], o.lat, o.lon), dtH = Math.max(1, Date.now() - last[2]) / 3.6e6;
+    if (dKm > 3 && dKm / dtH > Math.max(400, (o.spd || 0) * 1.8)) hist.length = 0;
+  }
+  const l2 = hist[hist.length-1];
+  if (!l2 || l2[0] !== o.lat || l2[1] !== o.lon) hist.push([o.lat, o.lon, Date.now()]);
   while (hist.length && Date.now() - hist[0][2] > 10*60*1000) hist.shift();
   ac.set(o.id, Object.assign(prev || {}, o, {hist, seenAt: Date.now() - (o.age||0)*1000}));
 }
@@ -248,7 +254,7 @@ async function loadOGN(b){
     const lat = parseFloat(f[0]), lon = parseFloat(f[1]);
     if (!isFinite(lat) || !isFinite(lon)) continue;
     const t = parseInt(f[10], 10);
-    upsert({id:'o' + (f[12] || f[3] || f[2]), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
+    upsert({id:'o' + [f[12], f[3], f[2], f[10]].join('|'), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
       alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
       age:parseFloat(f[6]) || 0, cat:OGN_T[t] || 'other'});
     n++;
@@ -267,7 +273,7 @@ async function loadADSB(c, radKm){
     const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
     const catCode = a.category || '';
     const cat = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
-      : /^A[3-5]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
+      : /^A[3-5]$/.test(catCode) || (!catCode && ft > 15000 && (a.gs || 0) > 300) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
     upsert({id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
       alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
@@ -314,7 +320,7 @@ function render(){
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
       `Fonte ${esc(v.src)} · ${Math.round((Date.now() - v.seenAt) / 1000)} s fa`);
     layer.addLayer(mk);
-    if (S.trails && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
+    if (S.trails && ['glider','para','hang'].includes(v.cat) && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
     rows.push({v, color, d:kmDist(ref.lat, ref.lng, v.lat, v.lon), vz});
   }
   rows.sort((x, y) => x.d - y.d);
