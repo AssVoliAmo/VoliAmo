@@ -97,10 +97,13 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <h2 id="tr-title">Traffico vicino</h2>
     <ul class="list" id="tr-list"><li class="empty">In attesa dei dati…</li></ul>
+    <h3>Filtri</h3>
+    <label class="row"><input type="checkbox" id="hideground"> Nascondi chi è a terra o fermo</label>
+    <label class="row"><input type="checkbox" id="lowonly"> Nascondi aerei di linea e jet</label>
     <h3>Mostra</h3>
     <div id="type-filters"></div>
     <h3>Quota massima mostrata: <span id="altmax-v"></span></h3>
-    <input type="range" id="altmax" min="1000" max="13000" step="500" value="13000" aria-label="Quota massima">
+    <input type="range" id="altmax" min="1000" max="13000" step="500" value="6000" aria-label="Quota massima">
   </section>
 
   <section class="pane" id="p-meteo">
@@ -159,9 +162,10 @@ const TYPES = {
 // codici tipo OGN/FLARM -> categoria
 const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'};
 const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
-const S = Object.assign({proxy:'', every:10, unit:'m', trails:true, labels:true, altmax:13000,
+const S = Object.assign({proxy:'', every:10, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
   show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
   ov:{'ch.bazl.segelflugkarte':true}, ovop:0.75, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
+if ((S.ver||1) < 2) { S.altmax = 6000; S.hideground = true; S.lowonly = true; S.ver = 2; }
 const save = () => { try { store?.setItem('vv', JSON.stringify(S)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -244,7 +248,7 @@ async function loadOGN(b){
     const lat = parseFloat(f[0]), lon = parseFloat(f[1]);
     if (!isFinite(lat) || !isFinite(lon)) continue;
     const t = parseInt(f[10], 10);
-    upsert({id:'o' + (f[12] || f[3] || f[2]), src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
+    upsert({id:'o' + (f[12] || f[3] || f[2]), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
       alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
       age:parseFloat(f[6]) || 0, cat:OGN_T[t] || 'other'});
     n++;
@@ -264,7 +268,7 @@ async function loadADSB(c, radKm){
     const catCode = a.category || '';
     const cat = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
       : /^A[3-5]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
-    upsert({id:'a' + a.hex, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
+    upsert({id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
       alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
     n++;
@@ -291,14 +295,20 @@ function render(){
   layer.clearLayers(); trailLayer.clearLayers();
   const ref = me || map.getCenter();
   const rows = [];
+  const oHex = new Set([...ac.values()].filter(v => v.src === 'OGN' && v.hex).map(v => v.hex));
+  const z = map.getZoom();
   for (const v of ac.values()) {
+    if (v.src === 'ADS-B' && oHex.has(v.hex)) continue; // doppione già visto da OGN
+    if (S.hideground && v.ground) continue;
+    if (S.lowonly && v.cat === 'jet') continue;
+    if (Date.now() - v.seenAt > 3*60*1000) continue;
     if (!S.show[v.cat] || v.alt > S.altmax) continue;
     const color = css(TYPES[v.cat].c);
     const old = Date.now() - v.seenAt > 60*1000;
     const vz = isFinite(v.vz) ? (v.vz >= 0 ? '+' : '') + v.vz.toFixed(1) : '';
     const rot = ['para','hang','heli','drone'].includes(v.cat) ? 0 : v.trk;
     const html = `<div class="ac${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
-      (S.labels ? `<span class="lb">${esc(v.name)} · ${fmtAlt(v.alt)}${vz ? ' · ' + vz : ''}</span>` : '') + '</div>';
+      (S.labels && (z >= 10 || ['glider','para','hang'].includes(v.cat) && z >= 9) ? `<span class="lb">${esc(v.name)} · ${fmtAlt(v.alt)}${vz ? ' · ' + vz : ''}</span>` : '') + '</div>';
     const mk = L.marker([v.lat, v.lon], {icon:L.divIcon({html, className:'', iconSize:[0,0]}), keyboard:false});
     mk.bindPopup(`<b>${esc(v.name)}</b> ${v.reg && v.reg !== v.name ? esc(v.reg) : ''}<br>${esc(TYPES[v.cat].n)}${v.type ? ' · ' + esc(v.type) : ''}<br>` +
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
@@ -370,6 +380,8 @@ $('type-filters').innerHTML = Object.entries(TYPES).map(([k, t]) =>
 $('type-filters').addEventListener('change', e => { const k = e.target.dataset.t; if (k) { S.show[k] = e.target.checked; save(); render(); } });
 const altLbl = () => $('altmax-v').textContent = S.altmax >= 13000 ? 'tutte' : fmtAlt(S.altmax);
 $('altmax').value = S.altmax; altLbl();
+['hideground','lowonly'].forEach(id => { $(id).checked = !!S[id]; $(id).addEventListener('change', e => { S[id] = e.target.checked; save(); render(); }); });
+map.on('zoomend', () => render());
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
 $('base').value = S.base; $('base').addEventListener('change', e => { setBase(e.target.value); save(); });
 document.querySelectorAll('[data-ov]').forEach(cb => { cb.checked = !!S.ov[cb.dataset.ov];
