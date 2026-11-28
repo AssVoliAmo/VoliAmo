@@ -105,7 +105,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.6</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.7</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -356,7 +356,7 @@ async function tick2(){
     try {
       const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
       const d = await getJSONorText(`${proxyBase()}/live?b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}`);
-      liveOK = true; lastErr = {ogn:d.ognErr, adsb:d.adsbErr};
+      liveOK = true; lastErr = {ogn:d.ognErr, adsb:d.adsbErr, src:d.ognSrc};
       o = d.ogn != null ? {status:'fulfilled', value:parseOGN(d.ogn)} : {status:'rejected'};
       a = d.adsb != null ? {status:'fulfilled', value:parseADSB(d.adsb)} : {status:'rejected'};
     } catch (e) {
@@ -368,7 +368,7 @@ async function tick2(){
   o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
   a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
   if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
-  $('st-ogn').parentElement.title = o.status === 'fulfilled' ? 'Open Glider Network: FLARM, FANET, OGN tracker' : 'OGN non risponde: ' + (lastErr.ogn || 'errore');
+  $('st-ogn').parentElement.title = o.status === 'fulfilled' ? 'Open Glider Network (FLARM, FANET, OGN tracker) · fonte: ' + (lastErr.src || 'live.glidernet.org') : 'OGN non risponde: ' + (lastErr.ogn || 'errore');
   $('st-adsb').parentElement.title = a.status === 'fulfilled' ? 'ADS-B / Mode-S via adsb.lol' : 'ADS-B non risponde: ' + (lastErr.adsb || 'errore');
   for (const [k, v] of ac) if (Date.now() - v.seenAt > 5*60*1000) ac.delete(k);
   $('clock').textContent = new Date().toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
