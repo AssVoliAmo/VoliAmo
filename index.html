@@ -59,6 +59,10 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .foot a{color:inherit}
 /* marker */
 .ac{position:relative}
+.leaflet-marker-icon.mv{transition:transform 1s linear}
+.zooming .leaflet-marker-icon.mv{transition:none}
+.ac .up{color:#0a8a2a}.ac .dn{color:#d0002a}
+@media (prefers-reduced-motion:reduce){.leaflet-marker-icon.mv{transition:none}}
 .ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
 .ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:700 13px/1.2 "Barlow Condensed";white-space:nowrap}
 .ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
@@ -104,7 +108,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.1</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.3</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -151,7 +155,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <p class="sub" style="color:var(--mute)">Serve perché OGN e alcune fonti non permettono l'accesso diretto dal browser. Vedi LEGGIMI.</p>
     <p class="sub" style="color:var(--mute)" id="ddb-state">registro OGN non ancora caricato</p>
     <h3>Aggiornamento ogni</h3>
-    <select id="every"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
+    <select id="every"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
     <h3>Sfumatura della carta</h3>
     <input type="range" id="fade" min="0.25" max="1" step="0.05" value="0.55" aria-label="Sfumatura della carta">
     <h3>Unità quota</h3>
@@ -178,9 +182,24 @@ const TYPES = {
 };
 // codici tipo OGN/FLARM -> categoria
 const SHORT = {glider:'Aliante', para:'Parapendio', hang:'Delta', power:'Aereo', heli:'Elicottero', jet:'Jet', drone:'Drone', other:''};
-const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'};
+// tipi ICAO di aerei di linea, regionali e business jet
+const JET_T = /^(A3\d\d|A[12]\dN|A22\d|A3[0-9][0-9A-Z]|B7\d\d|B7\dM|B3[789]M|B[45]\d\d|E1[3-9]\d|E2\d\d|E7[05][LS]|E290|E295|CRJ\d|BCS[13]|DH8[A-D]|AT[4-7]\d|SB20|F100|F70|RJ\d\d|MD\d\d|SU95|C919|GLF\d|GL[57]T|GLEX|CL[36]\d|C25[ABCM]|C5[0-9][0-9A-Z]|C68A|C700|E5[05]P|E545|E550|FA\d[0-9X]|F2TH|F900|LJ\d\d|PC24|H25B|HDJT|PRM1|SF50|EA50|BE40|G280|ASTR|GALX)$/;
+const HELI_T = /^(EC\d\d|H1[2-6]\d|H[1-9]\d\d|AS[3-5]\d|AS65|B06|B407|B412|B429|B505|R22|R44|R66|A109|A119|A139|A169|A189|AW\d+|BK17|S76|S92|EH10|NH90|EXPL|ALO3|LAMA|SA3\d|SA6\d|MI8|UH1)$/;
+const bySpeed = (spd, alt) => (spd > 370 || alt > 7500) ? 'jet' : 'power';
+// corregge categorie impossibili: niente mongolfiere a 400 km/h, niente parapendii a 200 km/h
+function fixCat(cat, spd, alt, icaoType){
+  if (icaoType && JET_T.test(icaoType)) return 'jet';
+  if (icaoType && HELI_T.test(icaoType)) return 'heli';
+  if (cat === 'other' && spd > 90) return bySpeed(spd, alt);
+  if ((cat === 'para' || cat === 'hang') && spd > 110) return bySpeed(spd, alt);
+  if (cat === 'glider' && spd > 330) return bySpeed(spd, alt);
+  if (cat === 'drone' && spd > 200) return bySpeed(spd, alt);
+  if (cat === 'power' && (spd > 480 || (alt > 7500 && spd > 300))) return 'jet';
+  return cat;
+}
+const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'}; // 0,10 sconosciuto · 14 veicolo a terra · 15 ostacolo
 const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
-const S = Object.assign({proxy:'', every:10, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
+const S = Object.assign({proxy:'', every:5, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
   show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
   fade:0.55, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
 if ((S.ver||1) < 2) { S.altmax = 6000; S.hideground = true; S.lowonly = true; S.ver = 2; }
@@ -274,6 +293,7 @@ async function loadOGN(b){
     const lat = parseFloat(f[0]), lon = parseFloat(f[1]);
     if (!isFinite(lat) || !isFinite(lon)) continue;
     const t = parseInt(f[10], 10);
+    if (t === 14 || t === 15) continue; // veicoli a terra e ostacoli fissi
     const dev = String(f[12] || '').trim().toUpperCase();
     let info = ddb.get(dev);
     if (!info) for (const x of f) { const k = String(x || '').trim().toUpperCase(); if (isHex(k) && ddb.has(k)) { info = ddb.get(k); break; } }
@@ -284,7 +304,7 @@ async function loadOGN(b){
     const cn = ok ? (info?.cn || '') : '';
     upsert({regLbl:reg, cn, model:info?.model || '', id:'o' + [f[12], f[3], f[2], f[10]].join('|'), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
       alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
-      age:parseFloat(f[6]) || 0, cat:OGN_T[t] || 'other'});
+      age:parseFloat(f[6]) || 0, cat:fixCat(OGN_T[t] || bySpeed(parseFloat(f[8]) || 0, parseFloat(f[4]) || 0), parseFloat(f[8]) || 0, parseFloat(f[4]) || 0, '')});
     n++;
   }
   return n;
@@ -300,8 +320,10 @@ async function loadADSB(c, radKm){
     if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
     const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
     const catCode = a.category || '';
-    const cat = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
-      : /^A[3-5]$/.test(catCode) || (!catCode && ft > 15000 && (a.gs || 0) > 300) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
+    const gsK = (a.gs || 0) * 1.852, altM = ft * 0.3048, tp = String(a.t || '').toUpperCase();
+    const base = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
+      : /^A[2-6]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : catCode === 'B4' ? 'power' : bySpeed(gsK, altM);
+    const cat = fixCat(base, gsK, altM, tp);
     upsert({regLbl:a.r && !isHex(a.r) ? a.r : '', cn:'', model:a.t || '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
       alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
@@ -327,16 +349,34 @@ async function tick(){
 }
 
 let mode = 'live', replayT = 0, replayList = [];
+const marks = new Map(); // id -> marcatore persistente
 function render(){
-  layer.clearLayers(); trailLayer.clearLayers();
+  trailLayer.clearLayers();
+  const seen = new Set();
   const list = mode === 'live' ? [...ac.values()] : replayList;
   const NOW = mode === 'live' ? Date.now() : replayT * 1000;
-  const oHex = new Set(list.filter(v => v.src === 'OGN' && v.hex).map(v => v.hex));
+  // doppioni con lo stesso codice: OGN per alianti/vele/droni (ha modello e sigla), ADS-B per gli altri
+  const byHex = new Map();
+  for (const v of list) if (v.hex) { const o = byHex.get(v.hex); if (!o) byHex.set(v.hex, v); else {
+    const slow = x => ['glider','para','hang','drone'].includes(x.cat);
+    const pick = slow(o) || slow(v) ? (o.src === 'OGN' ? o : v) : (o.src === 'ADS-B' ? o : v);
+    const other = pick === o ? v : o; if (!pick.model && other.model) pick.model = other.model; byHex.set(v.hex, pick); } }
+  // doppioni con codici diversi (es. FLARM + FANET sullo stesso parapendio): stesso punto e stessa quota
+  const grid = new Map(), keep = new Set();
+  const ordered = list.filter(v => !v.hex || byHex.get(v.hex) === v).sort((a, b) => (b.model || b.cn ? 1 : 0) - (a.model || a.cn ? 1 : 0) || b.seenAt - a.seenAt);
+  for (const v of ordered) {
+    const gx = Math.round(v.lat / 0.003), gy = Math.round(v.lon / 0.004); let dup = false;
+    for (let i = -1; i <= 1 && !dup; i++) for (let j = -1; j <= 1 && !dup; j++)
+      for (const o of grid.get((gx + i) + ':' + (gy + j)) || [])
+        if (Math.abs(o.lat - v.lat) < 0.0018 && Math.abs(o.lon - v.lon) < 0.0025 && Math.abs(o.alt - v.alt) < 80 && Math.abs(o.seenAt - v.seenAt) < 30000) { dup = true; break; }
+    if (dup) continue;
+    const k = gx + ':' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(v); keep.add(v);
+  }
   const z = map.getZoom();
   const sz = z <= 7 ? 's1' : z <= 8 ? 's2' : z <= 10 ? 's3' : '';
   for (const v of list) {
     if (v.src === 'OGN' && !v.model && !v.cn && ddb.size) { const i = ddb.get(v.hex); if (i && i.identified) { v.model = i.model; v.cn = i.cn; v.regLbl = i.reg; } }
-    if (v.src === 'ADS-B' && oHex.has(v.hex)) continue; // doppione già visto da OGN
+    if (!keep.has(v)) continue; // doppione
     if (S.hideground && v.ground) continue;
     if (S.lowonly && v.cat === 'jet') continue;
     if (NOW - v.seenAt > 3*60*1000) continue;
@@ -347,15 +387,34 @@ function render(){
     const rot = ['para','heli','drone','other'].includes(v.cat) ? 0 : v.trk;
     const html = `<div class="ac ${sz}${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
-        : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}</span>`) + '</div>';
-    const mk = L.marker([v.lat, v.lon], {icon:L.divIcon({html, className:'', iconSize:[0,0]}), keyboard:false});
-    mk.bindPopup(`<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
+        : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}${isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
+    // posizione stimata adesso: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
+    let lat = v.lat, lon = v.lon;
+    if (mode === 'live' && !v.ground && v.spd > 5) {
+      const dt = Math.min(['para','hang'].includes(v.cat) ? 12 : 30, Math.max(0, (NOW - v.seenAt) / 1000));
+      const km = v.spd * dt / 3600, a = v.trk * Math.PI / 180;
+      lat += km * Math.cos(a) / 111.32; lon += km * Math.sin(a) / (111.32 * Math.cos(v.lat * Math.PI / 180));
+    }
+    seen.add(v.id);
+    const pop = `<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
-      `Fonte ${esc(v.src)} · ${Math.round((NOW - v.seenAt) / 1000)} s ${mode === 'live' ? 'fa' : 'prima del momento scelto'}`, {autoPan:false});
-    mk.on('click', () => select(v));
-    layer.addLayer(mk);
+      `Fonte ${esc(v.src)} · ${Math.round((NOW - v.seenAt) / 1000)} s ${mode === 'live' ? 'fa' : 'prima del momento scelto'}`;
+    let m = marks.get(v.id);
+    if (!m) {
+      const mk = L.marker([lat, lon], {icon:L.divIcon({html, className:'mv', iconSize:[0,0]}), keyboard:false});
+      mk.bindPopup(pop, {autoPan:false});
+      mk.on('click', () => select(mk._v));
+      mk.addTo(layer);
+      m = {mk, html}; marks.set(v.id, m);
+    } else {
+      m.mk.setLatLng([lat, lon]);
+      if (m.html !== html) { m.mk.setIcon(L.divIcon({html, className:'mv', iconSize:[0,0]})); m.html = html; }
+      if (m.mk.isPopupOpen()) m.mk.setPopupContent(pop);
+    }
+    m.mk._v = v;
     if (mode === 'live' && S.trails && ['glider','para','hang'].includes(v.cat) && v.hist && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.filter(h => NOW - h[2] < 10*60*1000).map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
   }
+  for (const [id, m] of marks) if (!seen.has(id)) { layer.removeLayer(m.mk); marks.delete(id); }
   if (sel) { const v = list.find(x => x.id === sel.id); if (v) sel.v = v; }
 }
 
@@ -438,7 +497,7 @@ function fromRec(r, t){
   let info = null;
   if (s === 'o') { info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
   const ok = !info || info.identified;
-  return {id, hex, src:s === 'o' ? 'OGN' : 'ADS-B', lat, lon, alt, trk, spd, vz, cat:TYPES[cat] ? cat : 'other',
+  return {id, hex, src:s === 'o' ? 'OGN' : 'ADS-B', lat, lon, alt, trk, spd, vz, cat:fixCat(TYPES[cat] ? cat : 'other', spd, alt, s === 'a' ? String(m || '').toUpperCase() : ''),
     model:s === 'o' ? (info?.model || '') : (m || ''), cn:ok ? (info?.cn || '') : '', regLbl:ok ? (s === 'o' ? info?.reg || '' : reg || '') : '',
     ground:false, seenAt:t * 1000, hist:[]};
 }
@@ -447,6 +506,7 @@ function tLabel(){
   $('tlabel').textContent = v >= 0 ? 'adesso' : new Date(Date.now() + v * 1000).toLocaleTimeString('it-CH', {weekday:'short', hour:'2-digit', minute:'2-digit'});
 }
 function goLive(){
+  layer.clearLayers(); marks.clear();
   mode = 'live'; $('trange').value = 0; tLabel(); $('blive').classList.add('on');
   clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶';
   render(); tick();
@@ -466,6 +526,7 @@ function seek(){
   tLabel();
   const v = +$('trange').value;
   if (v >= 0) return goLive();
+  if (mode === 'live') { layer.clearLayers(); marks.clear(); }
   mode = 'replay'; $('blive').classList.remove('on');
   clearTimeout(histTimer); histTimer = setTimeout(() => loadAt(Math.floor(Date.now() / 1000) + v), 200);
 }
@@ -506,7 +567,9 @@ $('type-filters').addEventListener('change', e => { const k = e.target.dataset.t
 const altLbl = () => $('altmax-v').textContent = S.altmax >= 13000 ? 'tutte' : fmtAlt(S.altmax);
 $('altmax').value = S.altmax; altLbl();
 ['hideground','lowonly'].forEach(id => { $(id).checked = !!S[id]; $(id).addEventListener('change', e => { S[id] = e.target.checked; save(); render(); }); });
-map.on('zoomend', () => render());
+map.on('zoomstart', () => map.getContainer().classList.add('zooming'));
+map.on('zoomend', () => { render(); setTimeout(() => map.getContainer().classList.remove('zooming'), 50); });
+setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
 $('fade').value = S.fade; $('fade').addEventListener('input', e => { S.fade = +e.target.value; osm.setOpacity(S.fade); save(); });
 $('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
