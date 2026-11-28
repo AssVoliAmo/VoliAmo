@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoliAmo</title>
+<meta name="theme-color" content="#0f2233">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: strumento di bordo, sobrio e leggibile al sole
+   IDEA: la carta di volo a vela svizzera con il traffico vivo sopra
+   PICTURE: la mappa a tutto schermo; il pannello è la "kneeboard"
+   COLOUR: bianco carta, inchiostro blu notte, rosso segnale svizzero; colori per tipo di aeromobile
+   TYPE/LAYOUT: Barlow Condensed per cifre e titoli, Barlow per il testo; pannello a destra, foglio in basso su telefono */
+:root{--bg:#fff;--ink:#14202b;--mute:#5b6773;--line:#dfe3e8;--red:#e4002b;--panel:rgba(255,255,255,.97);
+  --c-glider:#0050c8;--c-para:#e85000;--c-hang:#c0005e;--c-power:#111418;--c-heli:#6418d6;--c-jet:#4a5560;--c-drone:#11883a;--c-other:#5f6b78}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--ink:#e8edf2;--mute:#9aa6b2;--line:#2a3542;--panel:rgba(15,23,32,.97)}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+#map{position:fixed;inset:0;background:#fff}
+.top{position:fixed;z-index:1000;top:max(10px,env(safe-area-inset-top));left:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 380px)}
+.brand{background:var(--panel);border-radius:10px;padding:6px 12px;box-shadow:0 2px 10px rgba(0,0,0,.18);font:700 20px/1 "Barlow Condensed";letter-spacing:.3px}
+.brand b{color:var(--red)}
+.pill{background:var(--panel);border-radius:999px;padding:5px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%;background:#adb5bd}.dot.ok{background:#2f9e44}.dot.err{background:var(--red)}.dot.wait{background:#f59f00}
+#panel{position:fixed;z-index:1000;top:0;right:0;bottom:0;width:360px;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;color:var(--mute);font:600 15px Barlow;padding:12px 4px;min-height:46px;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.pane{overflow:auto;padding:14px 16px 24px;flex:1;display:none}.pane.on{display:block}
+h2{font:700 22px/1.1 "Barlow Condensed";margin:4px 0 10px}
+h3{font:600 13px Barlow;color:var(--mute);margin:16px 0 6px}
+label.row{display:flex;align-items:center;gap:10px;padding:7px 0;min-height:40px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+input[type=range]{width:100%;accent-color:var(--red)}
+input[type=text],select{width:100%;font:16px Barlow;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.btn{font:600 15px Barlow;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+.btn.primary{background:var(--red);color:#fff;border-color:var(--red)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.list .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .sub{color:var(--mute);font-size:13px}
+.num{font:700 18px/1 "Barlow Condensed";text-align:right;white-space:nowrap}
+.num small{display:block;font:500 12px Barlow;color:var(--mute);margin-top:3px}
+.warn{background:#fff4e6;color:#7a3e00;border-left:4px solid #f59f00;padding:10px 12px;border-radius:6px;font-size:13.5px;margin:6px 0 12px}
+@media (prefers-color-scheme:dark){.warn{background:#2b2111;color:#ffd8a8}}
+.met{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.met div{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.met b{display:block;font:700 22px/1.1 "Barlow Condensed"}
+.met span{font-size:12.5px;color:var(--mute)}
+table.w{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+table.w td,table.w th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.w th:first-child,table.w td:first-child{text-align:left}
+.empty{color:var(--mute);padding:14px 0}
+.foot{font-size:12px;color:var(--mute);margin-top:18px}
+.foot a{color:inherit}
+/* marker */
+.ac{position:relative}
+.leaflet-marker-icon.mv{transition:transform 1s linear}
+.zooming .leaflet-marker-icon.mv{transition:none}
+.ac .up{color:#0a8a2a}.ac .dn{color:#d0002a}
+@media (prefers-reduced-motion:reduce){.leaflet-marker-icon.mv{transition:none}}
+.ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
+.ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:700 13px/1.2 "Barlow Condensed";white-space:nowrap}
+.ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
+.ac.s2 svg{left:-9px;top:-9px;width:18px;height:18px}
+.ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
+.me{width:16px;height:16px;border-radius:50%;background:#0a6ed1;border:3px solid #fff;box-shadow:0 0 0 2px #0a6ed1}
+#toggle{display:none}
+.leaflet-right{right:360px}
+#dock{position:fixed;z-index:1001;left:10px;right:370px;bottom:22px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#dock>*{pointer-events:auto;background:var(--panel);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+#baro{padding:8px 12px 6px}
+#baro[hidden]{display:none}
+.bh{display:flex;align-items:center;gap:10px}
+.bh b{font:700 17px/1.1 "Barlow Condensed"}
+.bh .sub{color:var(--mute);font-size:13px}
+.bh .x{margin-left:auto;border:0;background:none;color:var(--ink);font-size:20px;min-width:36px;min-height:36px;cursor:pointer}
+#bfig{position:relative;height:120px;touch-action:none;cursor:crosshair}
+#bfig svg{position:absolute;inset:0;width:100%;height:100%}
+#btip{font:600 13px Barlow;color:var(--ink);min-height:18px}
+#timebar{display:flex;align-items:center;gap:10px;padding:6px 12px}
+#timebar input[type=range]{flex:1}
+#tlabel{font:700 16px "Barlow Condensed";white-space:nowrap;min-width:92px;text-align:right}
+.live{font:700 13px Barlow;border:0;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;background:var(--line);color:var(--ink)}
+.live.on{background:var(--red);color:#fff}
+.play{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;min-width:40px;min-height:36px;cursor:pointer;font-size:15px}
+#tnote{font-size:12.5px;color:var(--mute)}
+@media (max-width:760px){
+  .top{max-width:calc(100% - 20px)}
+  #panel{top:auto;left:0;width:auto;height:46vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom);transition:height .25s}
+  #panel.min{height:96px}
+  #toggle{display:block;position:absolute;top:-34px;right:10px;border-radius:999px;min-height:30px;padding:4px 12px;font-size:13px}
+  .leaflet-bottom{bottom:46vh}
+  .leaflet-right{right:0}
+  #dock{right:10px;bottom:calc(46vh + 8px)}
+  body.pmin #dock{bottom:104px}
+  body.pmin .leaflet-bottom{bottom:96px}
+  #bfig{height:90px}
+}
+@media (prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
+
+<div class="top">
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.2</small></div>
+  <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
+  <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
+  <div class="pill" id="clock">–</div>
+</div>
+
+<div id="dock">
+  <section id="baro" hidden aria-label="Barogramma del volo selezionato">
+    <div class="bh"><b id="bname">–</b><span class="sub" id="bsub"></span><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
+    <div id="bfig"><svg id="bsvg"></svg></div>
+    <div id="btip">Passa il dito o il mouse sul grafico per vedere dove era e a che quota.</div>
+  </section>
+  <div id="timebar">
+    <button class="live on" id="blive" type="button">LIVE</button>
+    <button class="play" id="bplay" type="button" aria-label="Riproduci">▶</button>
+    <input type="range" id="trange" min="-86400" max="0" step="60" value="0" aria-label="Tempo: fino a 24 ore indietro">
+    <span id="tlabel">adesso</span>
+  </div>
+</div>
+
+<aside id="panel">
+  <button class="btn" id="toggle" type="button">Riduci</button>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="p-traffic">Traffico</button>
+    <button role="tab" aria-selected="false" data-p="p-set">Impost.</button>
+  </div>
+
+  <section class="pane on" id="p-traffic">
+    <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
+    <h3>Filtri</h3>
+    <label class="row"><input type="checkbox" id="hideground"> Nascondi chi è a terra o fermo</label>
+    <label class="row"><input type="checkbox" id="lowonly"> Nascondi aerei di linea e jet</label>
+    <h3>Mostra</h3>
+    <div id="type-filters"></div>
+    <h3>Quota massima mostrata: <span id="altmax-v"></span></h3>
+    <input type="range" id="altmax" min="1000" max="13000" step="500" value="6000" aria-label="Quota massima">
+  </section>
+
+
+
+  <section class="pane" id="p-set">
+    <h2>Impostazioni</h2>
+    <h3>Indirizzo del tuo proxy (Cloudflare Worker)</h3>
+    <input type="text" id="proxy" placeholder="https://voliamo.tuonome.workers.dev" autocomplete="off" spellcheck="false">
+    <p class="sub" style="color:var(--mute)">Serve perché OGN e alcune fonti non permettono l'accesso diretto dal browser. Vedi LEGGIMI.</p>
+    <p class="sub" style="color:var(--mute)" id="ddb-state">registro OGN non ancora caricato</p>
+    <h3>Aggiornamento ogni</h3>
+    <select id="every"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
+    <h3>Sfumatura della carta</h3>
+    <input type="range" id="fade" min="0.25" max="1" step="0.05" value="0.55" aria-label="Sfumatura della carta">
+    <h3>Unità quota</h3>
+    <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
+    <label class="row"><input type="checkbox" id="trails" checked> Scie di alianti, parapendii e deltaplani (ultimi 10 minuti)</label>
+    <p class="sub" style="color:var(--mute)" id="hist-state">Storico 24 ore: in verifica…</p>
+    <label class="row"><input type="checkbox" id="labels" checked> Mostra le scritte (vicino: modello, sigla e quota · medio: solo quota · lontano: solo simboli)</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" id="locate" type="button">Centra su di me</button>
+      <button class="btn" id="save" type="button">Salva</button>
+    </div>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), carta © OpenStreetMap. Uso personale, non commerciale.</p>
+  </section>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- configurazione ---------- */
+const TYPES = {
+  glider:{n:'Alianti',c:'--c-glider'}, para:{n:'Parapendii',c:'--c-para'}, hang:{n:'Deltaplani',c:'--c-hang'},
+  power:{n:'Aerei a motore',c:'--c-power'}, heli:{n:'Elicotteri',c:'--c-heli'}, jet:{n:'Linea / jet',c:'--c-jet'},
+  drone:{n:'Droni',c:'--c-drone'}, other:{n:'Altro (palloni, paracadutisti…)',c:'--c-other'}
+};
+// codici tipo OGN/FLARM -> categoria
+const SHORT = {glider:'Aliante', para:'Parapendio', hang:'Delta', power:'Aereo', heli:'Elicottero', jet:'Jet', drone:'Drone', other:''};
+const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'};
+const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+const S = Object.assign({proxy:'', every:5, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
+  show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
+  fade:0.55, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
+if ((S.ver||1) < 2) { S.altmax = 6000; S.hideground = true; S.lowonly = true; S.ver = 2; }
+const save = () => { try { store?.setItem('vv', JSON.stringify(S)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* ---------- mappa ---------- */
+const map = L.map('map', {zoomControl:true, attributionControl:true}).setView([S.view[0], S.view[1]], S.view[2]);
+map.attributionControl.setPrefix(false).setPosition('bottomright');
+const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19,
+  attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', opacity:S.fade}).addTo(map);
+
+/* ---------- traffico ---------- */
+const layer = L.layerGroup().addTo(map), trailLayer = L.layerGroup().addTo(map);
+const ac = new Map(); // id -> {..., hist:[[lat,lon,t]]}
+let me = null, meMarker = null;
+const fmtAlt = m => S.unit === 'ft' ? `${Math.round(m*3.28084/10)*10} ft` : `${Math.round(m/10)*10} m`;
+const kmDist = (a,b,c,d) => { const R=6371, r=Math.PI/180, x=(d-b)*r*Math.cos((a+c)/2*r), y=(c-a)*r; return R*Math.hypot(x,y); };
+const proxyBase = () => (S.proxy || '').trim().replace(/\/+$/,'');
+
+function svgFor(cat, color){
+  const shapes = {
+    glider:'<path d="M16 2.5c1.4 0 1.8 2.5 1.6 5.5l-.7 18h-1.8l-.7-18c-.2-3 .2-5.5 1.6-5.5z"/><path d="M16 10.2l14.6 1.3c.8.1.9 1 .1 1.2L16 14.4 1.3 12.7c-.8-.2-.7-1.1.1-1.2z"/><path d="M10.6 25.1h10.8c.6 0 .6 1.5 0 1.5H10.6c-.6 0-.6-1.5 0-1.5z"/>',
+    power:'<path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/>',
+    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v7.4l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
+    heli:'<circle cx="16" cy="13" r="12.5" fill-opacity=".16"/><rect x="15" y="-1" width="2" height="28" rx="1" transform="rotate(45 16 13)"/><rect x="15" y="-1" width="2" height="28" rx="1" transform="rotate(-45 16 13)"/><ellipse cx="16" cy="13.5" rx="4.6" ry="6.4"/><rect x="15" y="18" width="2" height="11" rx=".8"/><rect x="17" y="25.5" width="1.6" height="5" rx=".6"/>',
+    para:'<path d="M2.5 11.5C5.5 5.5 10.5 3.5 16 3.5s10.5 2 13.5 8l-3 1.3C24 8.6 20.4 7 16 7s-8 1.6-10.5 5.8z"/><path d="M5.5 12.8 15 24.5M26.5 12.8 17 24.5M11 9.5l4.3 15M21 9.5l-4.3 15" stroke-width=".9" fill="none"/><circle cx="16" cy="25.5" r="2.6"/>',
+    hang:'<path d="M16 3.5 31 20.2c.4.5.1 1.2-.6 1.1L16 17.6 1.6 21.3c-.7.1-1-.6-.6-1.1z"/><path d="M15.4 4.5h1.2v13.6h-1.2z" fill="#fff" fill-opacity=".55"/><path d="M8 14.4h16v1.1H8z" fill="#fff" fill-opacity=".55"/><circle cx="16" cy="23.6" r="2.5"/>',
+    drone:'<rect x="12.5" y="12.5" width="7" height="7" rx="1.5"/><path d="M7.5 7.5 24.5 24.5M24.5 7.5 7.5 24.5" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="7" r="4.6" fill-opacity=".45"/><circle cx="25" cy="7" r="4.6" fill-opacity=".45"/><circle cx="7" cy="25" r="4.6" fill-opacity=".45"/><circle cx="25" cy="25" r="4.6" fill-opacity=".45"/>',
+    other:'<path d="M16 2.5c5.4 0 9.3 3.9 9.3 9 0 4.7-3.7 8.4-6.6 11.2h-5.4C10.4 19.9 6.7 16.2 6.7 11.5c0-5.1 3.9-9 9.3-9z"/><path d="M13.6 23.6h4.8l.3 1h-5.4z"/><rect x="13.3" y="26.2" width="5.4" height="3.8" rx=".8"/><path d="M13.6 24.6l-.1 1.6M18.4 24.6l.1 1.6" stroke-width=".8"/>'
+  };
+  return `<svg viewBox="0 0 32 32" style="fill:${color};stroke:${color};stroke-width:0">${shapes[cat] || shapes.other}</svg>`;
+}
+
+function upsert(o){
+  const prev = ac.get(o.id);
+  const hist = prev ? prev.hist : [];
+  const last = hist[hist.length-1];
+  if (last) {
+    // salto impossibile (identità confusa o dato errato): ricomincia la scia
+    const dKm = kmDist(last[0], last[1], o.lat, o.lon), dtH = Math.max(1, Date.now() - last[2]) / 3.6e6;
+    if (dKm > 3 && dKm / dtH > Math.max(400, (o.spd || 0) * 1.8)) hist.length = 0;
+  }
+  const l2 = hist[hist.length-1];
+  if (!l2 || l2[0] !== o.lat || l2[1] !== o.lon) hist.push([o.lat, o.lon, Date.now(), o.alt]);
+  while (hist.length && Date.now() - hist[0][2] > 60*60*1000) hist.shift();
+  ac.set(o.id, Object.assign(prev || {}, o, {hist, seenAt: Date.now() - (o.age||0)*1000}));
+}
+
+/* registro OGN: id dispositivo -> matricola, sigla, modello */
+const ddb = new Map(), ddbReg = new Map(); let ddbState = 'registro OGN non ancora caricato';
+const yes = v => v === true || v === 'Y' || v === 'y' || v === 1 || v === '1';
+const isHex = t => /^[0-9A-F]{6}$/i.test(String(t || '').trim());
+async function loadDDB(){
+  const url = proxyBase() ? `${proxyBase()}/ddb` : 'https://ddb.glidernet.org/download/?j=1';
+  try {
+    let res = await fetch(url).catch(() => null);
+    if ((!res || !res.ok) && proxyBase()) res = await fetch('https://ddb.glidernet.org/download/?j=1').catch(() => null);
+    if (!res || !res.ok) throw new Error(proxyBase() ? 'aggiorna worker.js su Cloudflare' : 'serve il proxy');
+    const d = await res.json();
+    for (const x of (d.devices || d || [])) {
+      const id = String(x.device_id || x.id || '').trim().toUpperCase(); if (!id) continue;
+      const rec = {reg:String(x.registration || x.aircraft_registration || '').trim(), cn:String(x.cn || x.aircraft_competition_id || '').trim(),
+        model:String(x.aircraft_model || x.aircraft_model_name || '').trim(), tracked:x.tracked === undefined ? true : yes(x.tracked),
+        identified:x.identified === undefined ? true : yes(x.identified)};
+      ddb.set(id, rec);
+      if (rec.reg) ddbReg.set(rec.reg.toUpperCase().replace(/[^A-Z0-9]/g, ''), rec);
+    }
+    ddbState = `registro OGN caricato: ${ddb.size} dispositivi`;
+    render();
+  } catch (e) { ddbState = 'registro OGN non disponibile (' + e.message + ')'; }
+  const el = document.getElementById('ddb-state'); if (el) el.textContent = ddbState;
+}
+
+async function getJSONorText(url, asText){
+  const r = await fetch(url, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return asText ? r.text() : r.json();
+}
+
+async function loadOGN(b){
+  const q = `b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}`;
+  const url = proxyBase() ? `${proxyBase()}/ogn?${q}` : `https://live.glidernet.org/lxml.php?a=0&${q}`;
+  const xml = new DOMParser().parseFromString(await getJSONorText(url, true), 'text/xml');
+  let n = 0;
+  for (const m of xml.getElementsByTagName('m')) {
+    const f = (m.getAttribute('a') || '').split(',');
+    // formato ogn-live: lat,lon,cn,reg,alt(m),ora,età(s),rotta,velocità(km/h),vario(m/s),tipo,ricevitore,id
+    const lat = parseFloat(f[0]), lon = parseFloat(f[1]);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    const t = parseInt(f[10], 10);
+    const dev = String(f[12] || '').trim().toUpperCase();
+    let info = ddb.get(dev);
+    if (!info) for (const x of f) { const k = String(x || '').trim().toUpperCase(); if (isHex(k) && ddb.has(k)) { info = ddb.get(k); break; } }
+    if (!info && f[3]) info = ddbReg.get(String(f[3]).toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    if (info && !info.tracked) continue; // il pilota ha chiesto di non essere tracciato
+    const ok = !info || info.identified;
+    const reg = ok ? (info?.reg || (!isHex(f[3]) && /^[A-Z0-9]{1,3}-[A-Z0-9]{2,6}$/i.test(f[3] || '') ? f[3] : '')) : '';
+    const cn = ok ? (info?.cn || '') : '';
+    upsert({regLbl:reg, cn, model:info?.model || '', id:'o' + [f[12], f[3], f[2], f[10]].join('|'), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
+      alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
+      age:parseFloat(f[6]) || 0, cat:OGN_T[t] || 'other'});
+    n++;
+  }
+  return n;
+}
+
+async function loadADSB(c, radKm){
+  const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
+  const p = `${c.lat.toFixed(4)}/lon/${c.lng.toFixed(4)}/dist/${nm}`;
+  const url = proxyBase() ? `${proxyBase()}/adsb?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}` : `https://api.adsb.lol/v2/lat/${p}`;
+  const d = await getJSONorText(url);
+  let n = 0;
+  for (const a of (d.ac || d.aircraft || [])) {
+    if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
+    const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
+    const catCode = a.category || '';
+    const cat = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
+      : /^A[3-5]$/.test(catCode) || (!catCode && ft > 15000 && (a.gs || 0) > 300) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : 'power';
+    upsert({regLbl:a.r && !isHex(a.r) ? a.r : '', cn:'', model:a.t || '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
+      alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
+      age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
+    n++;
+  }
+  return n;
+}
+
+function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== undefined) $('n-' + id).textContent = n; }
+
+async function tick(){
+  if (mode !== 'live') return;
+  const b = map.getBounds().pad(0.15), c = map.getCenter();
+  const radKm = kmDist(c.lat, c.lng, b.getNorth(), b.getEast());
+  status('ogn','wait'); status('adsb','wait');
+  const [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
+  o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
+  a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
+  if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
+  for (const [k, v] of ac) if (Date.now() - v.seenAt > 5*60*1000) ac.delete(k);
+  $('clock').textContent = new Date().toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  render();
+}
+
+let mode = 'live', replayT = 0, replayList = [];
+const marks = new Map(); // id -> marcatore persistente
+function render(){
+  trailLayer.clearLayers();
+  const seen = new Set();
+  const list = mode === 'live' ? [...ac.values()] : replayList;
+  const NOW = mode === 'live' ? Date.now() : replayT * 1000;
+  const oHex = new Set(list.filter(v => v.src === 'OGN' && v.hex).map(v => v.hex));
+  const z = map.getZoom();
+  const sz = z <= 7 ? 's1' : z <= 8 ? 's2' : z <= 10 ? 's3' : '';
+  for (const v of list) {
+    if (v.src === 'OGN' && !v.model && !v.cn && ddb.size) { const i = ddb.get(v.hex); if (i && i.identified) { v.model = i.model; v.cn = i.cn; v.regLbl = i.reg; } }
+    if (v.src === 'ADS-B' && oHex.has(v.hex)) continue; // doppione già visto da OGN
+    if (S.hideground && v.ground) continue;
+    if (S.lowonly && v.cat === 'jet') continue;
+    if (NOW - v.seenAt > 3*60*1000) continue;
+    if (!S.show[v.cat] || v.alt > S.altmax) continue;
+    const color = css(TYPES[v.cat].c);
+    const old = NOW - v.seenAt > 60*1000;
+    const vz = isFinite(v.vz) ? (v.vz >= 0 ? '+' : '') + v.vz.toFixed(1) : '';
+    const rot = ['para','heli','drone','other'].includes(v.cat) ? 0 : v.trk;
+    const html = `<div class="ac ${sz}${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
+      (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
+        : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}${isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
+    // posizione stimata adesso: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
+    let lat = v.lat, lon = v.lon;
+    if (mode === 'live' && !v.ground && v.spd > 5) {
+      const dt = Math.min(['para','hang'].includes(v.cat) ? 12 : 30, Math.max(0, (NOW - v.seenAt) / 1000));
+      const km = v.spd * dt / 3600, a = v.trk * Math.PI / 180;
+      lat += km * Math.cos(a) / 111.32; lon += km * Math.sin(a) / (111.32 * Math.cos(v.lat * Math.PI / 180));
+    }
+    seen.add(v.id);
+    const pop = `<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
+      `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
+      `Fonte ${esc(v.src)} · ${Math.round((NOW - v.seenAt) / 1000)} s ${mode === 'live' ? 'fa' : 'prima del momento scelto'}`;
+    let m = marks.get(v.id);
+    if (!m) {
+      const mk = L.marker([lat, lon], {icon:L.divIcon({html, className:'mv', iconSize:[0,0]}), keyboard:false});
+      mk.bindPopup(pop, {autoPan:false});
+      mk.on('click', () => select(mk._v));
+      mk.addTo(layer);
+      m = {mk, html}; marks.set(v.id, m);
+    } else {
+      m.mk.setLatLng([lat, lon]);
+      if (m.html !== html) { m.mk.setIcon(L.divIcon({html, className:'mv', iconSize:[0,0]})); m.html = html; }
+      if (m.mk.isPopupOpen()) m.mk.setPopupContent(pop);
+    }
+    m.mk._v = v;
+    if (mode === 'live' && S.trails && ['glider','para','hang'].includes(v.cat) && v.hist && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.filter(h => NOW - h[2] < 10*60*1000).map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
+  }
+  for (const [id, m] of marks) if (!seen.has(id)) { layer.removeLayer(m.mk); marks.delete(id); }
+  if (sel) { const v = list.find(x => x.id === sel.id); if (v) sel.v = v; }
+}
+
+/* ---------- volo selezionato: traccia e barogramma ---------- */
+const selLayer = L.layerGroup().addTo(map);
+let sel = null, cursorMk = null;
+const hhmm = t => new Date(t * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
+async function select(v){
+  sel = {id:v.id, v, pts:[]};
+  $('baro').hidden = false;
+  $('bname').textContent = [v.model || SHORT[v.cat] || TYPES[v.cat].n, v.cn].filter(Boolean).join(' ');
+  $('bsub').textContent = 'carico la traccia…';
+  drawSel();
+  let pts = [];
+  if (proxyBase() && histOK) {
+    try { pts = (await getJSONorText(`${proxyBase()}/track?id=${encodeURIComponent(v.id)}&h=24`)).pts || []; } catch (e) {}
+  }
+  for (const h of (ac.get(v.id)?.hist || [])) pts.push([Math.round(h[2] / 1000), h[0], h[1], h[3] ?? v.alt]);
+  pts = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2])).sort((a, b) => a[0] - b[0]);
+  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
+  pts = pts.filter((p, i) => p[0] <= ref + 60 && (i === 0 || p[0] - pts[i-1][0] >= 20));
+  let start = 0; // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti
+  for (let i = 1; i < pts.length; i++) if (pts[i][0] - pts[i-1][0] > 15*60) start = i;
+  pts = pts.slice(start);
+  if (!sel || sel.id !== v.id) return;
+  sel.pts = pts;
+  $('bsub').textContent = pts.length > 1 ? `volo dalle ${hhmm(pts[0][0])} alle ${hhmm(pts[pts.length-1][0])}` +
+    (histOK ? '' : ' · solo da quando hai aperto la pagina') : 'traccia non ancora disponibile';
+  drawSel();
+}
+function drawSel(){
+  selLayer.clearLayers();
+  if (!sel) { $('baro').hidden = true; return; }
+  const color = css(TYPES[sel.v.cat].c);
+  if (sel.pts.length > 1) selLayer.addLayer(L.polyline(sel.pts.map(p => [p[1], p[2]]), {color, weight:3.5, opacity:.9, interactive:false}));
+  drawBaro();
+}
+function drawBaro(){
+  const svg = $('bsvg'), W = svg.clientWidth, H = svg.clientHeight, P = sel ? sel.pts : [];
+  if (!W || P.length < 2) { svg.innerHTML = ''; return; }
+  const t0 = P[0][0], t1 = P[P.length-1][0], aMax = Math.max(...P.map(p => p[3] || 0)), aMin = Math.min(0, ...P.map(p => p[3] || 0));
+  const top = Math.ceil((aMax + 200) / 500) * 500, L0 = 44, R0 = 8, T0 = 6, B0 = 18;
+  const x = t => L0 + (t - t0) / Math.max(1, t1 - t0) * (W - L0 - R0), y = a => T0 + (1 - (a - aMin) / (top - aMin)) * (H - T0 - B0);
+  const color = css(TYPES[sel.v.cat].c);
+  const line = P.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[3] || 0).toFixed(1)}`).join('');
+  const grid = [top, Math.round(top / 2)].map(a => `<line x1="${L0}" x2="${W - R0}" y1="${y(a)}" y2="${y(a)}" stroke="currentColor" stroke-opacity=".15"/>` +
+    `<text x="${L0 - 6}" y="${y(a) + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${fmtAlt(a)}</text>`).join('');
+  svg.innerHTML = grid + `<path d="${line}L${x(t1)},${y(aMin)}L${x(t0)},${y(aMin)}Z" fill="${color}" fill-opacity=".14"/>` +
+    `<path d="${line}" fill="none" stroke="${color}" stroke-width="2"/>` +
+    `<text x="${L0}" y="${H - 4}" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t0)}</text>` +
+    `<text x="${W - R0}" y="${H - 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t1)}</text>` +
+    `<g id="bcur" style="display:none"><line id="bcl" y1="${T0}" y2="${H - B0}" stroke="currentColor" stroke-width="1"/><circle id="bcc" r="4" fill="${color}"/></g>`;
+  svg.style.color = 'var(--ink)';
+  sel.scale = {x, y, t0, t1, L0, R0, W};
+}
+function baroAt(ev){
+  if (!sel || !sel.scale || sel.pts.length < 2) return;
+  const r = $('bsvg').getBoundingClientRect(), {t0, t1, L0, R0, W, x, y} = sel.scale;
+  const t = t0 + Math.min(1, Math.max(0, (ev.clientX - r.left - L0) / (W - L0 - R0))) * (t1 - t0);
+  const P = sel.pts; let lo = 0, hi = P.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] < t) lo = m; else hi = m; }
+  const p = Math.abs(P[lo][0] - t) < Math.abs(P[hi][0] - t) ? P[lo] : P[hi];
+  const g = $('bcur'); if (!g) return; g.style.display = '';
+  $('bcl').setAttribute('x1', x(p[0])); $('bcl').setAttribute('x2', x(p[0]));
+  $('bcc').setAttribute('cx', x(p[0])); $('bcc').setAttribute('cy', y(p[3] || 0));
+  $('btip').textContent = `${hhmm(p[0])} · ${fmtAlt(p[3] || 0)}`;
+  const ll = [p[1], p[2]];
+  if (!cursorMk) cursorMk = L.circleMarker(ll, {radius:7, color:'#000', weight:2, fillColor:'#fff', fillOpacity:1}).addTo(map);
+  else cursorMk.setLatLng(ll);
+}
+$('bfig').addEventListener('pointermove', baroAt);
+$('bfig').addEventListener('pointerdown', e => { $('bfig').setPointerCapture?.(e.pointerId); baroAt(e); });
+$('bclose').addEventListener('click', () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } });
+new ResizeObserver(() => { if (sel) drawBaro(); }).observe($('bfig'));
+
+/* ---------- macchina del tempo: fino a 24 ore indietro ---------- */
+let histOK = false, playTimer = null, histTimer = null;
+function fromRec(r, t){
+  const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg] = r;
+  let info = null;
+  if (s === 'o') { info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
+  const ok = !info || info.identified;
+  return {id, hex, src:s === 'o' ? 'OGN' : 'ADS-B', lat, lon, alt, trk, spd, vz, cat:TYPES[cat] ? cat : 'other',
+    model:s === 'o' ? (info?.model || '') : (m || ''), cn:ok ? (info?.cn || '') : '', regLbl:ok ? (s === 'o' ? info?.reg || '' : reg || '') : '',
+    ground:false, seenAt:t * 1000, hist:[]};
+}
+function tLabel(){
+  const v = +$('trange').value;
+  $('tlabel').textContent = v >= 0 ? 'adesso' : new Date(Date.now() + v * 1000).toLocaleTimeString('it-CH', {weekday:'short', hour:'2-digit', minute:'2-digit'});
+}
+function goLive(){
+  layer.clearLayers(); marks.clear();
+  mode = 'live'; $('trange').value = 0; tLabel(); $('blive').classList.add('on');
+  clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶';
+  render(); tick();
+}
+async function loadAt(sec){
+  try {
+    const d = await getJSONorText(`${proxyBase()}/history?t=${sec}`);
+    if (mode !== 'replay') return;
+    replayT = d.t || sec;
+    replayList = (d.ac || []).map(r => fromRec(r, replayT)).filter(Boolean);
+    $('clock').textContent = '⏪ ' + new Date(replayT * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
+    status('ogn', 'ok', replayList.filter(v => v.src === 'OGN').length); status('adsb', 'ok', replayList.filter(v => v.src === 'ADS-B').length);
+    render();
+  } catch (e) { $('clock').textContent = 'storico non disponibile'; }
+}
+function seek(){
+  tLabel();
+  const v = +$('trange').value;
+  if (v >= 0) return goLive();
+  if (mode === 'live') { layer.clearLayers(); marks.clear(); }
+  mode = 'replay'; $('blive').classList.remove('on');
+  clearTimeout(histTimer); histTimer = setTimeout(() => loadAt(Math.floor(Date.now() / 1000) + v), 200);
+}
+$('trange').addEventListener('input', seek);
+$('blive').addEventListener('click', goLive);
+$('bplay').addEventListener('click', () => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶'; return; }
+  if (+$('trange').value >= 0) $('trange').value = Math.max(+$('trange').min, -3600);
+  $('bplay').textContent = '❚❚';
+  seek();
+  playTimer = setInterval(() => { $('trange').value = +$('trange').value + 60; seek(); }, 800);
+});
+async function checkHistory(){
+  const el = $('hist-state');
+  if (!proxyBase()) { el.textContent = 'Storico 24 ore: serve il proxy.'; $('timebar').hidden = true; return; }
+  try {
+    const d = await getJSONorText(`${proxyBase()}/range`);
+    histOK = d.n > 0;
+    $('timebar').hidden = !histOK;
+    if (histOK) {
+      const back = Math.max(-86400, Math.floor((d.from - d.now) / 60) * 60);
+      $('trange').min = back;
+      el.textContent = `Storico attivo: ${Math.round(-back / 3600 * 10) / 10} ore registrate (max 24).`;
+    } else el.textContent = 'Storico attivo ma ancora vuoto: si riempie un minuto alla volta.';
+  } catch (e) { $('timebar').hidden = true; el.textContent = 'Storico 24 ore non attivo: vedi LEGGIMI, passo 3.'; }
+}
+
+
+/* ---------- interfaccia ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+  $('panel').classList.remove('min');
+}));
+$('type-filters').innerHTML = Object.entries(TYPES).map(([k, t]) =>
+  `<label class="row"><input type="checkbox" data-t="${k}" ${S.show[k] ? 'checked' : ''}><span class="sw" style="background:var(${t.c})"></span>${t.n}</label>`).join('');
+$('type-filters').addEventListener('change', e => { const k = e.target.dataset.t; if (k) { S.show[k] = e.target.checked; save(); render(); } });
+const altLbl = () => $('altmax-v').textContent = S.altmax >= 13000 ? 'tutte' : fmtAlt(S.altmax);
+$('altmax').value = S.altmax; altLbl();
+['hideground','lowonly'].forEach(id => { $(id).checked = !!S[id]; $(id).addEventListener('change', e => { S[id] = e.target.checked; save(); render(); }); });
+map.on('zoomstart', () => map.getContainer().classList.add('zooming'));
+map.on('zoomend', () => { render(); setTimeout(() => map.getContainer().classList.remove('zooming'), 50); });
+setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
+$('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
+$('fade').value = S.fade; $('fade').addEventListener('input', e => { S.fade = +e.target.value; osm.setOpacity(S.fade); save(); });
+$('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
+let timer = null;
+const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
+$('save').addEventListener('click', () => {
+  S.proxy = $('proxy').value.trim(); S.every = +$('every').value; S.unit = $('unit').value;
+  S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
+  $('save').textContent = 'Salvato ✓'; setTimeout(() => $('save').textContent = 'Salva', 1500);
+});
+['unit','trails','labels'].forEach(id => $(id).addEventListener('change', () => { S.unit = $('unit').value; S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); render(); }));
+$('locate').addEventListener('click', () => {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(p => {
+    me = L.latLng(p.coords.latitude, p.coords.longitude);
+    if (!meMarker) { meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="me"></div>', className:'', iconSize:[16,16]})}).addTo(map); map.setView(me, 11); }
+    else meMarker.setLatLng(me);
+  }, () => {}, {enableHighAccuracy:true});
+});
+$('toggle').addEventListener('click', () => { const p = $('panel'); p.classList.toggle('min'); document.body.classList.toggle('pmin', p.classList.contains('min')); $('toggle').textContent = p.classList.contains('min') ? 'Espandi' : 'Riduci'; });
+let mv = null;
+map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(tick, 600); });
+restart();
+loadDDB().then(checkHistory);
+setInterval(checkHistory, 5 * 60 * 1000);
+}
+</script>
+</body>
+</html>
