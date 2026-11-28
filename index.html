@@ -15,7 +15,8 @@
    COLOUR: bianco carta, inchiostro blu notte, rosso segnale svizzero; colori per tipo di aeromobile
    TYPE/LAYOUT: Barlow Condensed per cifre e titoli, Barlow per il testo; pannello a destra, foglio in basso su telefono */
 :root{--bg:#fff;--ink:#14202b;--mute:#5b6773;--line:#dfe3e8;--red:#e4002b;--panel:rgba(255,255,255,.97);
-  --c-glider:#0050c8;--c-para:#e85000;--c-hang:#c0005e;--c-power:#111418;--c-heli:#6418d6;--c-jet:#4a5560;--c-drone:#11883a;--c-other:#5f6b78;--ink:#e8edf2;--mute:#9aa6b2;--line:#2a3542;--panel:rgba(15,23,32,.97)}}
+  --c-glider:#0050c8;--c-para:#e85000;--c-hang:#c0005e;--c-power:#111418;--c-heli:#6418d6;--c-jet:#4a5560;--c-drone:#11883a;--c-other:#5f6b78}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--ink:#e8edf2;--mute:#9aa6b2;--line:#2a3542;--panel:rgba(15,23,32,.97)}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
 #map{position:fixed;inset:0;background:#fff}
@@ -61,14 +62,41 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
 .ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:700 13px/1.2 "Barlow Condensed";white-space:nowrap}
 .ac.old{opacity:.45}
+.ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
+.ac.s2 svg{left:-9px;top:-9px;width:18px;height:18px}
+.ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
 .me{width:16px;height:16px;border-radius:50%;background:#0a6ed1;border:3px solid #fff;box-shadow:0 0 0 2px #0a6ed1}
 #toggle{display:none}
+.leaflet-right{right:360px}
+#dock{position:fixed;z-index:1001;left:10px;right:370px;bottom:22px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#dock>*{pointer-events:auto;background:var(--panel);border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+#baro{padding:8px 12px 6px}
+#baro[hidden]{display:none}
+.bh{display:flex;align-items:center;gap:10px}
+.bh b{font:700 17px/1.1 "Barlow Condensed"}
+.bh .sub{color:var(--mute);font-size:13px}
+.bh .x{margin-left:auto;border:0;background:none;color:var(--ink);font-size:20px;min-width:36px;min-height:36px;cursor:pointer}
+#bfig{position:relative;height:120px;touch-action:none;cursor:crosshair}
+#bfig svg{position:absolute;inset:0;width:100%;height:100%}
+#btip{font:600 13px Barlow;color:var(--ink);min-height:18px}
+#timebar{display:flex;align-items:center;gap:10px;padding:6px 12px}
+#timebar input[type=range]{flex:1}
+#tlabel{font:700 16px "Barlow Condensed";white-space:nowrap;min-width:92px;text-align:right}
+.live{font:700 13px Barlow;border:0;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;background:var(--line);color:var(--ink)}
+.live.on{background:var(--red);color:#fff}
+.play{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;min-width:40px;min-height:36px;cursor:pointer;font-size:15px}
+#tnote{font-size:12.5px;color:var(--mute)}
 @media (max-width:760px){
   .top{max-width:calc(100% - 20px)}
   #panel{top:auto;left:0;width:auto;height:46vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom);transition:height .25s}
   #panel.min{height:96px}
   #toggle{display:block;position:absolute;top:-34px;right:10px;border-radius:999px;min-height:30px;padding:4px 12px;font-size:13px}
   .leaflet-bottom{bottom:46vh}
+  .leaflet-right{right:0}
+  #dock{right:10px;bottom:calc(46vh + 8px)}
+  body.pmin #dock{bottom:104px}
+  body.pmin .leaflet-bottom{bottom:96px}
+  #bfig{height:90px}
 }
 @media (prefers-reduced-motion:reduce){#panel{transition:none}}
 </style>
@@ -77,10 +105,24 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v0.8</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.0</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
+</div>
+
+<div id="dock">
+  <section id="baro" hidden aria-label="Barogramma del volo selezionato">
+    <div class="bh"><b id="bname">–</b><span class="sub" id="bsub"></span><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
+    <div id="bfig"><svg id="bsvg"></svg></div>
+    <div id="btip">Passa il dito o il mouse sul grafico per vedere dove era e a che quota.</div>
+  </section>
+  <div id="timebar">
+    <button class="live on" id="blive" type="button">LIVE</button>
+    <button class="play" id="bplay" type="button" aria-label="Riproduci">▶</button>
+    <input type="range" id="trange" min="-86400" max="0" step="60" value="0" aria-label="Tempo: fino a 24 ore indietro">
+    <span id="tlabel">adesso</span>
+  </div>
 </div>
 
 <aside id="panel">
@@ -116,7 +158,8 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <h3>Unità quota</h3>
     <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
     <label class="row"><input type="checkbox" id="trails" checked> Scie di alianti, parapendii e deltaplani (ultimi 10 minuti)</label>
-    <label class="row"><input type="checkbox" id="labels" checked> Mostra modello, sigla e quota accanto ai velivoli</label>
+    <p class="sub" style="color:var(--mute)" id="hist-state">Storico 24 ore: in verifica…</p>
+    <label class="row"><input type="checkbox" id="labels" checked> Mostra le scritte (vicino: modello, sigla e quota · medio: solo quota · lontano: solo simboli)</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn" id="locate" type="button">Centra su di me</button>
       <button class="btn" id="save" type="button">Salva</button>
@@ -185,8 +228,8 @@ function upsert(o){
     if (dKm > 3 && dKm / dtH > Math.max(400, (o.spd || 0) * 1.8)) hist.length = 0;
   }
   const l2 = hist[hist.length-1];
-  if (!l2 || l2[0] !== o.lat || l2[1] !== o.lon) hist.push([o.lat, o.lon, Date.now()]);
-  while (hist.length && Date.now() - hist[0][2] > 10*60*1000) hist.shift();
+  if (!l2 || l2[0] !== o.lat || l2[1] !== o.lon) hist.push([o.lat, o.lon, Date.now(), o.alt]);
+  while (hist.length && Date.now() - hist[0][2] > 60*60*1000) hist.shift();
   ac.set(o.id, Object.assign(prev || {}, o, {hist, seenAt: Date.now() - (o.age||0)*1000}));
 }
 
@@ -271,6 +314,7 @@ async function loadADSB(c, radKm){
 function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== undefined) $('n-' + id).textContent = n; }
 
 async function tick(){
+  if (mode !== 'live') return;
   const b = map.getBounds().pad(0.15), c = map.getCenter();
   const radKm = kmDist(c.lat, c.lng, b.getNorth(), b.getEast());
   status('ogn','wait'); status('adsb','wait');
@@ -283,29 +327,171 @@ async function tick(){
   render();
 }
 
+let mode = 'live', replayT = 0, replayList = [];
 function render(){
   layer.clearLayers(); trailLayer.clearLayers();
-  const oHex = new Set([...ac.values()].filter(v => v.src === 'OGN' && v.hex).map(v => v.hex));
+  const list = mode === 'live' ? [...ac.values()] : replayList;
+  const NOW = mode === 'live' ? Date.now() : replayT * 1000;
+  const oHex = new Set(list.filter(v => v.src === 'OGN' && v.hex).map(v => v.hex));
   const z = map.getZoom();
-  for (const v of ac.values()) {
+  const sz = z <= 7 ? 's1' : z <= 8 ? 's2' : z <= 10 ? 's3' : '';
+  for (const v of list) {
+    if (v.src === 'OGN' && !v.model && !v.cn && ddb.size) { const i = ddb.get(v.hex); if (i && i.identified) { v.model = i.model; v.cn = i.cn; v.regLbl = i.reg; } }
     if (v.src === 'ADS-B' && oHex.has(v.hex)) continue; // doppione già visto da OGN
     if (S.hideground && v.ground) continue;
     if (S.lowonly && v.cat === 'jet') continue;
-    if (Date.now() - v.seenAt > 3*60*1000) continue;
+    if (NOW - v.seenAt > 3*60*1000) continue;
     if (!S.show[v.cat] || v.alt > S.altmax) continue;
     const color = css(TYPES[v.cat].c);
-    const old = Date.now() - v.seenAt > 60*1000;
+    const old = NOW - v.seenAt > 60*1000;
     const vz = isFinite(v.vz) ? (v.vz >= 0 ? '+' : '') + v.vz.toFixed(1) : '';
     const rot = ['para','heli','drone','other'].includes(v.cat) ? 0 : v.trk;
-    const html = `<div class="ac${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
-      (S.labels ? `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}</span>` : '') + '</div>';
+    const html = `<div class="ac ${sz}${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
+      (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
+        : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}</span>`) + '</div>';
     const mk = L.marker([v.lat, v.lon], {icon:L.divIcon({html, className:'', iconSize:[0,0]}), keyboard:false});
     mk.bindPopup(`<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
-      `Fonte ${esc(v.src)} · ${Math.round((Date.now() - v.seenAt) / 1000)} s fa`);
+      `Fonte ${esc(v.src)} · ${Math.round((NOW - v.seenAt) / 1000)} s ${mode === 'live' ? 'fa' : 'prima del momento scelto'}`, {autoPan:false});
+    mk.on('click', () => select(v));
     layer.addLayer(mk);
-    if (S.trails && ['glider','para','hang'].includes(v.cat) && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
+    if (mode === 'live' && S.trails && ['glider','para','hang'].includes(v.cat) && v.hist && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.filter(h => NOW - h[2] < 10*60*1000).map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
   }
+  if (sel) { const v = list.find(x => x.id === sel.id); if (v) sel.v = v; }
+}
+
+/* ---------- volo selezionato: traccia e barogramma ---------- */
+const selLayer = L.layerGroup().addTo(map);
+let sel = null, cursorMk = null;
+const hhmm = t => new Date(t * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
+async function select(v){
+  sel = {id:v.id, v, pts:[]};
+  $('baro').hidden = false;
+  $('bname').textContent = [v.model || SHORT[v.cat] || TYPES[v.cat].n, v.cn].filter(Boolean).join(' ');
+  $('bsub').textContent = 'carico la traccia…';
+  drawSel();
+  let pts = [];
+  if (proxyBase() && histOK) {
+    try { pts = (await getJSONorText(`${proxyBase()}/track?id=${encodeURIComponent(v.id)}&h=24`)).pts || []; } catch (e) {}
+  }
+  for (const h of (ac.get(v.id)?.hist || [])) pts.push([Math.round(h[2] / 1000), h[0], h[1], h[3] ?? v.alt]);
+  pts = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2])).sort((a, b) => a[0] - b[0]);
+  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
+  pts = pts.filter((p, i) => p[0] <= ref + 60 && (i === 0 || p[0] - pts[i-1][0] >= 20));
+  let start = 0; // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti
+  for (let i = 1; i < pts.length; i++) if (pts[i][0] - pts[i-1][0] > 15*60) start = i;
+  pts = pts.slice(start);
+  if (!sel || sel.id !== v.id) return;
+  sel.pts = pts;
+  $('bsub').textContent = pts.length > 1 ? `volo dalle ${hhmm(pts[0][0])} alle ${hhmm(pts[pts.length-1][0])}` +
+    (histOK ? '' : ' · solo da quando hai aperto la pagina') : 'traccia non ancora disponibile';
+  drawSel();
+}
+function drawSel(){
+  selLayer.clearLayers();
+  if (!sel) { $('baro').hidden = true; return; }
+  const color = css(TYPES[sel.v.cat].c);
+  if (sel.pts.length > 1) selLayer.addLayer(L.polyline(sel.pts.map(p => [p[1], p[2]]), {color, weight:3.5, opacity:.9, interactive:false}));
+  drawBaro();
+}
+function drawBaro(){
+  const svg = $('bsvg'), W = svg.clientWidth, H = svg.clientHeight, P = sel ? sel.pts : [];
+  if (!W || P.length < 2) { svg.innerHTML = ''; return; }
+  const t0 = P[0][0], t1 = P[P.length-1][0], aMax = Math.max(...P.map(p => p[3] || 0)), aMin = Math.min(0, ...P.map(p => p[3] || 0));
+  const top = Math.ceil((aMax + 200) / 500) * 500, L0 = 44, R0 = 8, T0 = 6, B0 = 18;
+  const x = t => L0 + (t - t0) / Math.max(1, t1 - t0) * (W - L0 - R0), y = a => T0 + (1 - (a - aMin) / (top - aMin)) * (H - T0 - B0);
+  const color = css(TYPES[sel.v.cat].c);
+  const line = P.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[3] || 0).toFixed(1)}`).join('');
+  const grid = [top, Math.round(top / 2)].map(a => `<line x1="${L0}" x2="${W - R0}" y1="${y(a)}" y2="${y(a)}" stroke="currentColor" stroke-opacity=".15"/>` +
+    `<text x="${L0 - 6}" y="${y(a) + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${fmtAlt(a)}</text>`).join('');
+  svg.innerHTML = grid + `<path d="${line}L${x(t1)},${y(aMin)}L${x(t0)},${y(aMin)}Z" fill="${color}" fill-opacity=".14"/>` +
+    `<path d="${line}" fill="none" stroke="${color}" stroke-width="2"/>` +
+    `<text x="${L0}" y="${H - 4}" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t0)}</text>` +
+    `<text x="${W - R0}" y="${H - 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t1)}</text>` +
+    `<g id="bcur" style="display:none"><line id="bcl" y1="${T0}" y2="${H - B0}" stroke="currentColor" stroke-width="1"/><circle id="bcc" r="4" fill="${color}"/></g>`;
+  svg.style.color = 'var(--ink)';
+  sel.scale = {x, y, t0, t1, L0, R0, W};
+}
+function baroAt(ev){
+  if (!sel || !sel.scale || sel.pts.length < 2) return;
+  const r = $('bsvg').getBoundingClientRect(), {t0, t1, L0, R0, W, x, y} = sel.scale;
+  const t = t0 + Math.min(1, Math.max(0, (ev.clientX - r.left - L0) / (W - L0 - R0))) * (t1 - t0);
+  const P = sel.pts; let lo = 0, hi = P.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] < t) lo = m; else hi = m; }
+  const p = Math.abs(P[lo][0] - t) < Math.abs(P[hi][0] - t) ? P[lo] : P[hi];
+  const g = $('bcur'); if (!g) return; g.style.display = '';
+  $('bcl').setAttribute('x1', x(p[0])); $('bcl').setAttribute('x2', x(p[0]));
+  $('bcc').setAttribute('cx', x(p[0])); $('bcc').setAttribute('cy', y(p[3] || 0));
+  $('btip').textContent = `${hhmm(p[0])} · ${fmtAlt(p[3] || 0)}`;
+  const ll = [p[1], p[2]];
+  if (!cursorMk) cursorMk = L.circleMarker(ll, {radius:7, color:'#000', weight:2, fillColor:'#fff', fillOpacity:1}).addTo(map);
+  else cursorMk.setLatLng(ll);
+}
+$('bfig').addEventListener('pointermove', baroAt);
+$('bfig').addEventListener('pointerdown', e => { $('bfig').setPointerCapture?.(e.pointerId); baroAt(e); });
+$('bclose').addEventListener('click', () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } });
+new ResizeObserver(() => { if (sel) drawBaro(); }).observe($('bfig'));
+
+/* ---------- macchina del tempo: fino a 24 ore indietro ---------- */
+let histOK = false, playTimer = null, histTimer = null;
+function fromRec(r, t){
+  const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg] = r;
+  let info = null;
+  if (s === 'o') { info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
+  const ok = !info || info.identified;
+  return {id, hex, src:s === 'o' ? 'OGN' : 'ADS-B', lat, lon, alt, trk, spd, vz, cat:TYPES[cat] ? cat : 'other',
+    model:s === 'o' ? (info?.model || '') : (m || ''), cn:ok ? (info?.cn || '') : '', regLbl:ok ? (s === 'o' ? info?.reg || '' : reg || '') : '',
+    ground:false, seenAt:t * 1000, hist:[]};
+}
+function tLabel(){
+  const v = +$('trange').value;
+  $('tlabel').textContent = v >= 0 ? 'adesso' : new Date(Date.now() + v * 1000).toLocaleTimeString('it-CH', {weekday:'short', hour:'2-digit', minute:'2-digit'});
+}
+function goLive(){
+  mode = 'live'; $('trange').value = 0; tLabel(); $('blive').classList.add('on');
+  clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶';
+  render(); tick();
+}
+async function loadAt(sec){
+  try {
+    const d = await getJSONorText(`${proxyBase()}/history?t=${sec}`);
+    if (mode !== 'replay') return;
+    replayT = d.t || sec;
+    replayList = (d.ac || []).map(r => fromRec(r, replayT)).filter(Boolean);
+    $('clock').textContent = '⏪ ' + new Date(replayT * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
+    status('ogn', 'ok', replayList.filter(v => v.src === 'OGN').length); status('adsb', 'ok', replayList.filter(v => v.src === 'ADS-B').length);
+    render();
+  } catch (e) { $('clock').textContent = 'storico non disponibile'; }
+}
+function seek(){
+  tLabel();
+  const v = +$('trange').value;
+  if (v >= 0) return goLive();
+  mode = 'replay'; $('blive').classList.remove('on');
+  clearTimeout(histTimer); histTimer = setTimeout(() => loadAt(Math.floor(Date.now() / 1000) + v), 200);
+}
+$('trange').addEventListener('input', seek);
+$('blive').addEventListener('click', goLive);
+$('bplay').addEventListener('click', () => {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶'; return; }
+  if (+$('trange').value >= 0) $('trange').value = Math.max(+$('trange').min, -3600);
+  $('bplay').textContent = '❚❚';
+  seek();
+  playTimer = setInterval(() => { $('trange').value = +$('trange').value + 60; seek(); }, 800);
+});
+async function checkHistory(){
+  const el = $('hist-state');
+  if (!proxyBase()) { el.textContent = 'Storico 24 ore: serve il proxy.'; $('timebar').hidden = true; return; }
+  try {
+    const d = await getJSONorText(`${proxyBase()}/range`);
+    histOK = d.n > 0;
+    $('timebar').hidden = !histOK;
+    if (histOK) {
+      const back = Math.max(-86400, Math.floor((d.from - d.now) / 60) * 60);
+      $('trange').min = back;
+      el.textContent = `Storico attivo: ${Math.round(-back / 3600 * 10) / 10} ore registrate (max 24).`;
+    } else el.textContent = 'Storico attivo ma ancora vuoto: si riempie un minuto alla volta.';
+  } catch (e) { $('timebar').hidden = true; el.textContent = 'Storico 24 ore non attivo: vedi LEGGIMI, passo 3.'; }
 }
 
 
@@ -329,7 +515,7 @@ let timer = null;
 const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
 $('save').addEventListener('click', () => {
   S.proxy = $('proxy').value.trim(); S.every = +$('every').value; S.unit = $('unit').value;
-  S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart(); if (!ddb.size) loadDDB();
+  S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
   $('save').textContent = 'Salvato ✓'; setTimeout(() => $('save').textContent = 'Salva', 1500);
 });
 ['unit','trails','labels'].forEach(id => $(id).addEventListener('change', () => { S.unit = $('unit').value; S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); render(); }));
@@ -341,11 +527,12 @@ $('locate').addEventListener('click', () => {
     else meMarker.setLatLng(me);
   }, () => {}, {enableHighAccuracy:true});
 });
-$('toggle').addEventListener('click', () => { const p = $('panel'); p.classList.toggle('min'); $('toggle').textContent = p.classList.contains('min') ? 'Espandi' : 'Riduci'; });
+$('toggle').addEventListener('click', () => { const p = $('panel'); p.classList.toggle('min'); document.body.classList.toggle('pmin', p.classList.contains('min')); $('toggle').textContent = p.classList.contains('min') ? 'Espandi' : 'Riduci'; });
 let mv = null;
 map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(tick, 600); });
 restart();
-loadDDB();
+loadDDB().then(checkHistory);
+setInterval(checkHistory, 5 * 60 * 1000);
 }
 </script>
 </body>
