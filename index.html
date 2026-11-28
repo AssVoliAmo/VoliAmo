@@ -108,7 +108,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.3</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.4</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -155,7 +155,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <p class="sub" style="color:var(--mute)">Serve perché OGN e alcune fonti non permettono l'accesso diretto dal browser. Vedi LEGGIMI.</p>
     <p class="sub" style="color:var(--mute)" id="ddb-state">registro OGN non ancora caricato</p>
     <h3>Aggiornamento ogni</h3>
-    <select id="every"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
+    <select id="every"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
     <h3>Sfumatura della carta</h3>
     <input type="range" id="fade" min="0.25" max="1" step="0.05" value="0.55" aria-label="Sfumatura della carta">
     <h3>Unità quota</h3>
@@ -199,7 +199,7 @@ function fixCat(cat, spd, alt, icaoType){
 }
 const OGN_T = {1:'glider',2:'power',3:'heli',4:'other',5:'power',6:'hang',7:'para',8:'power',9:'jet',11:'other',12:'other',13:'drone'}; // 0,10 sconosciuto · 14 veicolo a terra · 15 ostacolo
 const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
-const S = Object.assign({proxy:'', every:5, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
+const S = Object.assign({proxy:'', every:3, unit:'m', trails:true, labels:true, altmax:6000, hideground:true, lowonly:true, ver:2,
   show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
   fade:0.55, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
 if ((S.ver||1) < 2) { S.altmax = 6000; S.hideground = true; S.lowonly = true; S.ver = 2; }
@@ -285,7 +285,10 @@ async function getJSONorText(url, asText){
 async function loadOGN(b){
   const q = `b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}`;
   const url = proxyBase() ? `${proxyBase()}/ogn?${q}` : `https://live.glidernet.org/lxml.php?a=0&${q}`;
-  const xml = new DOMParser().parseFromString(await getJSONorText(url, true), 'text/xml');
+  return parseOGN(await getJSONorText(url, true));
+}
+function parseOGN(text){
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
   let n = 0;
   for (const m of xml.getElementsByTagName('m')) {
     const f = (m.getAttribute('a') || '').split(',');
@@ -314,7 +317,9 @@ async function loadADSB(c, radKm){
   const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
   const p = `${c.lat.toFixed(4)}/lon/${c.lng.toFixed(4)}/dist/${nm}`;
   const url = proxyBase() ? `${proxyBase()}/adsb?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}` : `https://api.adsb.lol/v2/lat/${p}`;
-  const d = await getJSONorText(url);
+  return parseADSB(await getJSONorText(url));
+}
+function parseADSB(d){
   let n = 0;
   for (const a of (d.ac || d.aircraft || [])) {
     if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
@@ -334,12 +339,24 @@ async function loadADSB(c, radKm){
 
 function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== undefined) $('n-' + id).textContent = n; }
 
+let liveOK = null; // null = da provare, false = worker vecchio senza /live
 async function tick(){
   if (mode !== 'live') return;
   const b = map.getBounds().pad(0.15), c = map.getCenter();
   const radKm = kmDist(c.lat, c.lng, b.getNorth(), b.getEast());
+  if (document.hidden) return; // pagina in secondo piano: nessuna richiesta
   status('ogn','wait'); status('adsb','wait');
-  const [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
+  let o, a;
+  if (proxyBase() && liveOK !== false) {
+    try {
+      const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
+      const d = await getJSONorText(`${proxyBase()}/live?b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}`);
+      liveOK = true;
+      o = d.ogn != null ? {status:'fulfilled', value:parseOGN(d.ogn)} : {status:'rejected'};
+      a = d.adsb != null ? {status:'fulfilled', value:parseADSB(d.adsb)} : {status:'rejected'};
+    } catch (e) { if (liveOK === null) liveOK = false; }
+  }
+  if (!o) [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
   o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
   a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
   if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
@@ -570,6 +587,7 @@ $('altmax').value = S.altmax; altLbl();
 map.on('zoomstart', () => map.getContainer().classList.add('zooming'));
 map.on('zoomend', () => { render(); setTimeout(() => map.getContainer().classList.remove('zooming'), 50); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'live') tick(); });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
 $('fade').value = S.fade; $('fade').addEventListener('input', e => { S.fade = +e.target.value; osm.setOpacity(S.fade); save(); });
 $('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
