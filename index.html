@@ -105,7 +105,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.5</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.6</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -180,13 +180,14 @@ const TYPES = {
 // codici tipo OGN/FLARM -> categoria
 const SHORT = {glider:'Aliante', para:'Parapendio', hang:'Delta', power:'Aereo', heli:'Elicottero', jet:'Jet', drone:'Drone', other:''};
 // tipi ICAO di aerei di linea, regionali e business jet
-const JET_T = /^(A3\d\d|A[12]\dN|A22\d|A3[0-9][0-9A-Z]|B7\d\d|B7\dM|B3[789]M|B[45]\d\d|E1[3-9]\d|E2\d\d|E7[05][LS]|E290|E295|CRJ\d|BCS[13]|DH8[A-D]|AT[4-7]\d|SB20|F100|F70|RJ\d\d|MD\d\d|SU95|C919|GLF\d|GL[57]T|GLEX|CL[36]\d|C25[ABCM]|C5[0-9][0-9A-Z]|C68A|C700|E5[05]P|E545|E550|FA\d[0-9X]|F2TH|F900|LJ\d\d|PC24|H25B|HDJT|PRM1|SF50|EA50|BE40|G280|ASTR|GALX)$/;
+const JET_T = /^(A3\d\d|A[12]\dN|A22\d|A3[0-9][0-9A-Z]|B7\d\d|B7\dM|B3[789]M|B46\d|E1[3-9]\d|E2\d\d|E7[05][LS]|E290|E295|CRJ\d|BCS[13]|DH8[A-D]|AT[4-7]\d|SB20|F100|F70|RJ\d\d|MD\d\d|SU95|C919|GLF\d|GL[57]T|GLEX|CL[36]\d|C25[ABCM]|C5[0-9][0-9A-Z]|C68A|C700|E5[05]P|E545|E550|FA\d[0-9X]|F2TH|F900|LJ\d\d|PC24|H25B|HDJT|PRM1|SF50|EA50|BE40|G280|ASTR|GALX)$/;
 const HELI_T = /^(EC\d\d|H1[2-6]\d|H[1-9]\d\d|AS[3-5]\d|AS65|B06|B407|B412|B429|B505|R22|R44|R66|A109|A119|A139|A169|A189|AW\d+|BK17|S76|S92|EH10|NH90|EXPL|ALO3|LAMA|SA3\d|SA6\d|MI8|UH1)$/;
 const bySpeed = (spd, alt) => (spd > 370 || alt > 7500) ? 'jet' : 'power';
 // corregge categorie impossibili: niente mongolfiere a 400 km/h, niente parapendii a 200 km/h
 function fixCat(cat, spd, alt, icaoType){
-  if (icaoType && JET_T.test(icaoType)) return 'jet';
   if (icaoType && HELI_T.test(icaoType)) return 'heli';
+  if (cat === 'heli' && spd < 350) return 'heli';
+  if (icaoType && JET_T.test(icaoType)) return 'jet';
   if (cat === 'other' && spd > 90) return bySpeed(spd, alt);
   if ((cat === 'para' || cat === 'hang') && spd > 110) return bySpeed(spd, alt);
   if (cat === 'glider' && spd > 330) return bySpeed(spd, alt);
@@ -273,8 +274,10 @@ async function loadDDB(){
   const el = document.getElementById('ddb-state'); if (el) el.textContent = ddbState;
 }
 
-async function getJSONorText(url, asText){
-  const r = await fetch(url, {cache:'no-store'});
+async function getJSONorText(url, asText, ms = 9000){
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+  let r; try { r = await fetch(url, {cache:'no-store', signal:ctl.signal}); } catch (e) { clearTimeout(to); throw new Error(ctl.signal.aborted ? 'nessuna risposta' : e.message); }
+  clearTimeout(to);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return asText ? r.text() : r.json();
 }
@@ -337,8 +340,13 @@ function parseADSB(d){
 function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== undefined) $('n-' + id).textContent = n; }
 
 let liveOK = null; // null = da provare, false = worker vecchio senza /live
+let busy = false, lastErr = {};
 async function tick(){
-  if (mode !== 'live') return;
+  if (mode !== 'live' || busy) return; // mai due aggiornamenti in contemporanea
+  busy = true;
+  try { await tick2(); } finally { busy = false; }
+}
+async function tick2(){
   const b = map.getBounds().pad(0.15), c = map.getCenter();
   const radKm = kmDist(c.lat, c.lng, b.getNorth(), b.getEast());
   if (document.hidden) return; // pagina in secondo piano: nessuna richiesta
@@ -348,15 +356,20 @@ async function tick(){
     try {
       const nm = Math.min(250, Math.max(5, Math.round(radKm / 1.852)));
       const d = await getJSONorText(`${proxyBase()}/live?b=${b.getNorth().toFixed(4)}&c=${b.getSouth().toFixed(4)}&d=${b.getEast().toFixed(4)}&e=${b.getWest().toFixed(4)}&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}`);
-      liveOK = true;
+      liveOK = true; lastErr = {ogn:d.ognErr, adsb:d.adsbErr};
       o = d.ogn != null ? {status:'fulfilled', value:parseOGN(d.ogn)} : {status:'rejected'};
       a = d.adsb != null ? {status:'fulfilled', value:parseADSB(d.adsb)} : {status:'rejected'};
-    } catch (e) { if (liveOK === null) liveOK = false; }
+    } catch (e) {
+      if (/HTTP 4\d\d/.test(e.message)) liveOK = false;            // worker vecchio senza /live: usa i percorsi separati
+      else { o = {status:'rejected'}; a = {status:'rejected'}; }      // rete lenta: riprova al prossimo giro
+    }
   }
   if (!o) [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
   o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
   a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
   if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
+  $('st-ogn').parentElement.title = o.status === 'fulfilled' ? 'Open Glider Network: FLARM, FANET, OGN tracker' : 'OGN non risponde: ' + (lastErr.ogn || 'errore');
+  $('st-adsb').parentElement.title = a.status === 'fulfilled' ? 'ADS-B / Mode-S via adsb.lol' : 'ADS-B non risponde: ' + (lastErr.adsb || 'errore');
   for (const [k, v] of ac) if (Date.now() - v.seenAt > 5*60*1000) ac.delete(k);
   $('clock').textContent = new Date().toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
   render();
