@@ -59,10 +59,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .foot a{color:inherit}
 /* marker */
 .ac{position:relative}
-.leaflet-marker-icon.mv{transition:transform 1s linear}
-.zooming .leaflet-marker-icon.mv{transition:none}
 .ac .up{color:#0a8a2a}.ac .dn{color:#d0002a}
-@media (prefers-reduced-motion:reduce){.leaflet-marker-icon.mv{transition:none}}
 .ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
 .ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:700 13px/1.2 "Barlow Condensed";white-space:nowrap}
 .ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
@@ -108,7 +105,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.4</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v1.5</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -367,6 +364,30 @@ async function tick(){
 
 let mode = 'live', replayT = 0, replayList = [];
 const marks = new Map(); // id -> marcatore persistente
+// posizione stimata in un istante: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
+function predict(v, now){
+  if (mode !== 'live' || v.ground || !(v.spd > 5)) return [v.lat, v.lon];
+  const dt = Math.min(['para','hang'].includes(v.cat) ? 12 : 30, Math.max(0, (now - v.seenAt) / 1000));
+  const km = v.spd * dt / 3600, a = v.trk * Math.PI / 180;
+  return [v.lat + km * Math.cos(a) / 111.32, v.lon + km * Math.sin(a) / (111.32 * Math.cos(v.lat * Math.PI / 180))];
+}
+// animazione continua (~25 fotogrammi al secondo): ogni velivolo scorre verso la posizione stimata,
+// e quando arriva il dato vero la correzione è morbida; ferma durante lo zoom per restare sincronizzata
+let zooming = false, lastFrame = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if (mode !== 'live' || zooming || document.hidden || ts - lastFrame < 40) return;
+  const dt = lastFrame ? Math.min(0.5, (ts - lastFrame) / 1000) : 0.04; lastFrame = ts;
+  const k = 1 - Math.exp(-dt / 0.35), now = Date.now();
+  for (const m of marks.values()) {
+    if (!m.v) continue;
+    const [la, lo] = predict(m.v, now);
+    if (Math.abs(la - m.la) > 0.03 || Math.abs(lo - m.lo) > 0.04) { m.la = la; m.lo = lo; }   // salto grande: subito
+    else { m.la += (la - m.la) * k; m.lo += (lo - m.lo) * k; }
+    m.mk.setLatLng([m.la, m.lo]);
+  }
+}
+requestAnimationFrame(frame);
 function render(){
   trailLayer.clearLayers();
   const seen = new Set();
@@ -405,13 +426,7 @@ function render(){
     const html = `<div class="ac ${sz}${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
         : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}${isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
-    // posizione stimata adesso: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
-    let lat = v.lat, lon = v.lon;
-    if (mode === 'live' && !v.ground && v.spd > 5) {
-      const dt = Math.min(['para','hang'].includes(v.cat) ? 12 : 30, Math.max(0, (NOW - v.seenAt) / 1000));
-      const km = v.spd * dt / 3600, a = v.trk * Math.PI / 180;
-      lat += km * Math.cos(a) / 111.32; lon += km * Math.sin(a) / (111.32 * Math.cos(v.lat * Math.PI / 180));
-    }
+    const [lat, lon] = predict(v, NOW);
     seen.add(v.id);
     const pop = `<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
@@ -422,13 +437,13 @@ function render(){
       mk.bindPopup(pop, {autoPan:false});
       mk.on('click', () => select(mk._v));
       mk.addTo(layer);
-      m = {mk, html}; marks.set(v.id, m);
+      m = {mk, html, la:lat, lo:lon}; marks.set(v.id, m);
     } else {
-      m.mk.setLatLng([lat, lon]);
+      if (mode !== 'live') { m.mk.setLatLng([lat, lon]); m.la = lat; m.lo = lon; }
       if (m.html !== html) { m.mk.setIcon(L.divIcon({html, className:'mv', iconSize:[0,0]})); m.html = html; }
       if (m.mk.isPopupOpen()) m.mk.setPopupContent(pop);
     }
-    m.mk._v = v;
+    m.mk._v = v; m.v = v;
     if (mode === 'live' && S.trails && ['glider','para','hang'].includes(v.cat) && v.hist && v.hist.length > 1) trailLayer.addLayer(L.polyline(v.hist.filter(h => NOW - h[2] < 10*60*1000).map(h => [h[0], h[1]]), {color, weight:2, opacity:.6, interactive:false}));
   }
   for (const [id, m] of marks) if (!seen.has(id)) { layer.removeLayer(m.mk); marks.delete(id); }
@@ -584,8 +599,8 @@ $('type-filters').addEventListener('change', e => { const k = e.target.dataset.t
 const altLbl = () => $('altmax-v').textContent = S.altmax >= 13000 ? 'tutte' : fmtAlt(S.altmax);
 $('altmax').value = S.altmax; altLbl();
 ['hideground','lowonly'].forEach(id => { $(id).checked = !!S[id]; $(id).addEventListener('change', e => { S[id] = e.target.checked; save(); render(); }); });
-map.on('zoomstart', () => map.getContainer().classList.add('zooming'));
-map.on('zoomend', () => { render(); setTimeout(() => map.getContainer().classList.remove('zooming'), 50); });
+map.on('zoomstart', () => { zooming = true; });
+map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'live') tick(); });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
