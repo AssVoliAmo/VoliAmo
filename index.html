@@ -104,7 +104,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.0</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.1</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -501,7 +501,7 @@ async function select(v){
   drawSel();
   let pts = [];
   if (proxyBase() && histOK) {
-    const q = v.hex ? `hex=${encodeURIComponent(v.hex)}` : `id=${encodeURIComponent(v.id)}`;
+    const q = (v.hex ? `hex=${encodeURIComponent(v.hex)}` : `id=${encodeURIComponent(v.id)}`) + `&src=${v.src === 'ADS-B' ? 'a' : 'o'}`;
     try { pts = (await getJSONorText(`${proxyBase()}/track?${q}&id=${encodeURIComponent(v.id)}&h=12`, false, 15000)).pts || []; } catch (e) {}
   }
   if (!sel || sel.id !== v.id) return;
@@ -519,9 +519,22 @@ function selRefresh(){
   const ref = mode === 'live' ? Date.now() / 1000 : replayT;
   const out = [];
   for (const p of pts) if (p[0] <= ref + 60 && (!out.length || p[0] - out[out.length-1][0] >= 5)) out.push(p);
-  let start = 0; // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti
-  for (let i = 1; i < out.length; i++) if (out[i][0] - out[i-1][0] > 15*60) start = i;
-  sel.pts = out.slice(start);
+  // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti o dopo un salto impossibile
+  // (stesso codice usato da un altro velivolo): velocità o salita fuori dalla portata di quel tipo
+  const vmax = {para:130, hang:150, glider:380, heli:420, drone:250, power:650}[v.cat] || 1300;
+  const climb = ['para','hang','glider'].includes(v.cat) ? 25 : 120;   // m/s
+  // si parte dalla posizione attuale e si va indietro: un punto entra solo se è raggiungibile dal precedente tenuto,
+  // così i punti di un altro velivolo con lo stesso codice vengono scartati e il resto del volo resta
+  const keep = [];
+  for (let i = out.length - 1; i >= 0; i--) {
+    const b = out[i];
+    if (!keep.length) { keep.push(b); continue; }
+    const a = keep[keep.length - 1], dt = Math.max(1, a[0] - b[0]), km = kmDist(a[1], a[2], b[1], b[2]);
+    if (dt > 15*60) break;                                        // pausa lunga: volo precedente
+    if ((km > 1 && km / dt * 3600 > vmax * 1.5) || Math.abs((a[3] || 0) - (b[3] || 0)) / dt > climb) continue;   // punto impossibile
+    keep.push(b);
+  }
+  sel.pts = keep.reverse();
   const n = sel.pts.length;
   $('bsub').textContent = n > 1
     ? `volo dalle ${hhmm(sel.pts[0][0])} alle ${hhmm(sel.pts[n-1][0])}` + (sel.hist.length ? '' : ' · traccia in costruzione da quando hai aperto la pagina')
