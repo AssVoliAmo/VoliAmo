@@ -104,7 +104,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.1</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.2</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -464,10 +464,11 @@ function render(){
     const rot = ['para','heli','drone','other'].includes(v.cat) ? 0 : v.trk;
     const html = `<div class="ac ${sz}${old ? ' old' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(v.cat, color)}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
-        : `<span class="lb">${esc([v.model || SHORT[v.cat], v.cn].filter(Boolean).join(' '))} · ${fmtAlt(v.alt)}${isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
+        : `<span class="lb">${v.model || v.cn ? esc([v.model, v.cn].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
     const [lat, lon] = predict(v, NOW);
     seen.add(v.id);
-    const pop = `<b>${esc(v.model || TYPES[v.cat].n)}</b>${v.cn ? ' · ' + esc(v.cn) : ''}<br>${esc(TYPES[v.cat].n)}${v.regLbl ? ' · ' + esc(v.regLbl) : ''}<br>` +
+    const head = [v.model, v.cn, v.regLbl].filter(Boolean).map(esc).join(' · ');
+    const pop = (head ? `<b>${head}</b><br>` : '') +
       `Quota ${fmtAlt(v.alt)} · ${Math.round(v.spd)} km/h${vz ? ' · vario ' + vz + ' m/s' : ''}<br>` +
       `Fonte ${esc(v.src)} · ${Math.round((NOW - v.seenAt) / 1000)} s ${mode === 'live' ? 'fa' : 'prima del momento scelto'}`;
     let m = marks.get(v.id);
@@ -496,7 +497,7 @@ const hhmm = t => new Date(t * 1000).toLocaleTimeString('it-CH', {hour:'2-digit'
 async function select(v){
   sel = {id:v.id, hex:v.hex || '', v, pts:[], hist:[]};
   $('baro').hidden = false;
-  $('bname').textContent = [v.model || SHORT[v.cat] || TYPES[v.cat].n, v.cn].filter(Boolean).join(' ');
+  $('bname').textContent = [v.model, v.cn].filter(Boolean).join(' ');
   $('bsub').textContent = 'carico la traccia…';
   drawSel();
   let pts = [];
