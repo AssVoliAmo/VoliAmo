@@ -104,7 +104,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.2</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.3</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -137,14 +137,10 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
     <div class="bh"><h2 id="set-t">Impostazioni</h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
-    <h3>Indirizzo del proxy (già impostato, di solito non va cambiato)</h3>
-    <input type="text" id="proxy" placeholder="https://voliamo.tuonome.workers.dev" autocomplete="off" spellcheck="false">
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico 24 ore: in verifica…</p>
     <h3>Aggiornamento ogni</h3>
-    <select id="every"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
-    <h3>Sfumatura della carta</h3>
-    <input type="range" id="fade" min="0.25" max="1" step="0.05" value="0.55" aria-label="Sfumatura della carta">
+    <select id="every"><option value="1">1 s</option><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
     <h3>Unità quota</h3>
     <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
     <label class="row"><input type="checkbox" id="trails" checked> Scie di alianti, parapendii e deltaplani (ultimi 10 minuti)</label>
@@ -193,7 +189,7 @@ const S = Object.assign({proxy:DEFAULT_PROXY, every:3, unit:'m', trails:true, la
   show:Object.fromEntries(Object.keys(TYPES).map(k=>[k,true])), base:'ch.swisstopo.pixelkarte-farbe',
   fade:0.55, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
 if ((S.ver||1) < 3) { S.altmax = 13000; S.hideground = true; S.ver = 3; }
-if (!S.proxy) S.proxy = DEFAULT_PROXY;
+S.proxy = DEFAULT_PROXY; // sempre il tuo worker
 S.lowonly = false; S.show = Object.fromEntries(Object.keys(TYPES).map(k => [k, true])); // sempre tutti gli utenti dello spazio aereo
 const save = () => { try { store?.setItem('vv', JSON.stringify(S)); } catch (e) {} };
 const $ = id => document.getElementById(id);
@@ -204,7 +200,7 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 const map = L.map('map', {zoomControl:true, attributionControl:true}).setView([S.view[0], S.view[1]], S.view[2]);
 map.attributionControl.setPrefix(false).setPosition('bottomright');
 const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19,
-  attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', opacity:S.fade}).addTo(map);
+  attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', opacity:1}).addTo(map);
 
 /* ---------- traffico ---------- */
 const layer = L.layerGroup().addTo(map), trailLayer = L.layerGroup().addTo(map);
@@ -686,12 +682,11 @@ map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) streamClose(); else if (mode === 'live') { tick(); streamOpen(); } });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
-$('fade').value = S.fade; $('fade').addEventListener('input', e => { S.fade = +e.target.value; osm.setOpacity(S.fade); save(); });
-$('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
+$('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
 let timer = null;
 const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
 $('save').addEventListener('click', () => {
-  S.proxy = $('proxy').value.trim() || DEFAULT_PROXY; S.every = +$('every').value; S.unit = $('unit').value;
+  S.proxy = DEFAULT_PROXY; S.every = +$('every').value; S.unit = $('unit').value;
   S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
   $('save').textContent = 'Salvato ✓'; setTimeout(() => { $('save').textContent = 'Salva'; openSet(false); }, 900);
 });
