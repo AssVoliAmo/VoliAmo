@@ -104,7 +104,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v2.4</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v3.0</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -120,7 +120,8 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <div class="brow" id="timebar">
       <button class="live on" id="blive" type="button">LIVE</button>
       <button class="play" id="bplay" type="button" aria-label="Riproduci">▶</button>
-      <input type="range" id="trange" min="-86400" max="0" step="60" value="0" aria-label="Tempo: fino a 24 ore indietro">
+      <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
+      <input type="range" id="trange" min="-86400" max="0" step="1" value="0" aria-label="Tempo: fino a 24 ore indietro">
       <span class="val" id="tlabel">adesso</span>
     </div>
     <div class="brow">
@@ -173,8 +174,10 @@ const HELI_T = /^(EC\d\d|H1[2-6]\d|H[1-9]\d\d|AS[3-5]\d|AS65|B06|B407|B412|B429|
 const bySpeed = (spd, alt) => (spd > 370 || alt > 7500) ? 'jet' : 'power';
 // corregge categorie impossibili: niente mongolfiere a 400 km/h, niente parapendii a 200 km/h
 function fixCat(cat, spd, alt, icaoType){
-  if (icaoType && HELI_T.test(icaoType)) return 'heli';
-  if (cat === 'heli' && spd < 350) return 'heli';
+  // prima la fisica: un elicottero non supera i 350 km/h né i 7500 m (le banche dati dei tipi a volte sbagliano)
+  const heliOK = spd < 350 && alt < 7500;
+  if (icaoType && HELI_T.test(icaoType) && heliOK) return 'heli';
+  if (cat === 'heli') return heliOK ? 'heli' : bySpeed(spd, alt);
   if (icaoType && JET_T.test(icaoType)) return 'jet';
   if (cat === 'other' && spd > 90) return bySpeed(spd, alt);
   if ((cat === 'para' || cat === 'hang') && spd > 110) return bySpeed(spd, alt);
@@ -293,10 +296,11 @@ function parseOGN(text){
     if (!info) for (const x of f) { const k = String(x || '').trim().toUpperCase(); if (isHex(k) && ddb.has(k)) { info = ddb.get(k); break; } }
     if (!info && f[3]) info = ddbReg.get(String(f[3]).toUpperCase().replace(/[^A-Z0-9]/g, ''));
     if (info && !info.tracked) continue; // il pilota ha chiesto di non essere tracciato
+    const st = ac.get('o' + dev); if (dev && st && st.streamAt && Date.now() - st.streamAt < 15000) { n++; continue; } // il flusso al secondo è più fresco
     const ok = !info || info.identified;
     const reg = ok ? (info?.reg || (!isHex(f[3]) && /^[A-Z0-9]{1,3}-[A-Z0-9]{2,6}$/i.test(f[3] || '') ? f[3] : '')) : '';
     const cn = ok ? (info?.cn || '') : '';
-    upsert({regLbl:reg, cn, model:info?.model || '', id:'o' + [f[12], f[3], f[2], f[10]].join('|'), hex:(f[12]||'').toUpperCase(), ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
+    upsert({regLbl:reg, cn, model:info?.model || '', id:'o' + (dev || [f[3], f[2], f[10]].join('|')), hex:dev, ground:(parseFloat(f[8])||0) < 8, src:'OGN', lat, lon, name:f[2] || f[3] || f[12], reg:f[3],
       alt:parseFloat(f[4]) || 0, trk:parseFloat(f[7]) || 0, spd:parseFloat(f[8]) || 0, vz:parseFloat(f[9]),
       age:parseFloat(f[6]) || 0, cat:fixCat(OGN_T[t] || bySpeed(parseFloat(f[8]) || 0, parseFloat(f[4]) || 0), parseFloat(f[8]) || 0, parseFloat(f[4]) || 0, '')});
     n++;
@@ -320,7 +324,8 @@ function parseADSB(d){
     const base = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
       : /^A[2-6]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : catCode === 'B4' ? 'power' : bySpeed(gsK, altM);
     const cat = fixCat(base, gsK, altM, tp);
-    upsert({regLbl:a.r && !isHex(a.r) ? a.r : '', cn:'', model:a.t || '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
+    const typeOK = !(HELI_T.test(tp) && cat !== 'heli');
+    upsert({regLbl:typeOK && a.r && !isHex(a.r) ? a.r : '', cn:'', model:typeOK ? a.t || '' : '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
       alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
     n++;
@@ -332,6 +337,35 @@ function status(id, cls, n){ $('st-' + id).className = 'dot ' + cls; if (n !== u
 
 let liveOK = null; // null = da provare, false = worker vecchio senza /live
 let busy = false, lastErr = {};
+
+/* ---------- OGN in diretta, una posizione al secondo (worker /stream) ---------- */
+let es = null, esArea = null, esFails = 0, streamOK = true, lastStreamMsg = 0;
+function streamClose(){ if (es) { es.close(); es = null; esArea = null; } }
+function streamOpen(){
+  if (!proxyBase() || !streamOK || mode !== 'live' || document.hidden || typeof EventSource === 'undefined') return streamClose();
+  const c = map.getCenter(), b = map.getBounds();
+  const km = Math.min(400, Math.max(20, Math.round(kmDist(c.lat, c.lng, b.getNorth(), b.getEast()) * 1.2)));
+  if (es && esArea && kmDist(esArea.lat, esArea.lon, c.lat, c.lng) + km * 0.85 <= esArea.km) return; // la zona vista è già coperta
+  streamClose();
+  es = new EventSource(`${proxyBase()}/stream?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&km=${km}`);
+  esArea = {lat:c.lat, lon:c.lng, km};
+  es.onmessage = e => {
+    lastStreamMsg = Date.now(); esFails = 0;
+    let arr; try { arr = JSON.parse(e.data); } catch (x) { return; }
+    for (const p of arr) streamPoint(p);
+  };
+  es.onerror = () => { if (Date.now() - lastStreamMsg > 20000 && ++esFails >= 4) { streamOK = false; streamClose(); } };
+}
+function streamPoint(p){
+  const [hex, lat, lon, alt, trk, spd, vz, type] = p;
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  const info = ddb.get(hex);
+  if (info && !info.tracked) return;
+  const ok = !info || info.identified;
+  upsert({id:'o' + hex, hex, src:'OGN', lat, lon, alt, trk, spd, vz, age:0, ground:spd < 8, name:hex, streamAt:Date.now(),
+    cat:fixCat(OGN_T[type] || bySpeed(spd, alt), spd, alt, ''), model:info?.model || '', cn:ok ? info?.cn || '' : '', regLbl:ok ? info?.reg || '' : ''});
+}
+const streamLive = () => es && Date.now() - lastStreamMsg < 6000;
 async function tick(){
   if (mode !== 'live' || busy) return; // mai due aggiornamenti in contemporanea
   busy = true;
@@ -356,7 +390,8 @@ async function tick2(){
     }
   }
   if (!o) [o, a] = await Promise.allSettled([loadOGN(b), loadADSB(c, radKm)]);
-  o.status === 'fulfilled' ? status('ogn','ok',o.value) : status('ogn','err','✕');
+  o.status === 'fulfilled' ? status('ogn','ok',o.value) : streamLive() ? status('ogn','ok','') : status('ogn','err','✕');
+  if (streamLive()) $('n-ogn').textContent = ($('n-ogn').textContent ? $('n-ogn').textContent + ' · ' : '') + '1 s';
   a.status === 'fulfilled' ? status('adsb','ok',a.value) : status('adsb','err','✕');
   if (o.status === 'rejected' && !proxyBase()) $('st-ogn').parentElement.title = 'OGN non raggiungibile direttamente: imposta il proxy (Impostazioni)';
   $('st-ogn').parentElement.title = o.status === 'fulfilled' ? 'Open Glider Network (FLARM, FANET, OGN tracker) · fonte: ' + (lastErr.src || 'live.glidernet.org') : 'OGN non risponde: ' + (lastErr.ogn || 'errore');
@@ -402,7 +437,7 @@ function render(){
   const byHex = new Map();
   for (const v of list) if (v.hex) { const o = byHex.get(v.hex); if (!o) byHex.set(v.hex, v); else {
     const slow = x => ['glider','para','hang','drone'].includes(x.cat);
-    const pick = slow(o) || slow(v) ? (o.src === 'OGN' ? o : v) : (o.src === 'ADS-B' ? o : v);
+    const pick = o.src === v.src ? (v.seenAt > o.seenAt ? v : o) : slow(o) || slow(v) ? (o.src === 'OGN' ? o : v) : (o.src === 'ADS-B' ? o : v);
     const other = pick === o ? v : o; if (!pick.model && other.model) pick.model = other.model; byHex.set(v.hex, pick); } }
   // doppioni con codici diversi (es. FLARM + FANET sullo stesso parapendio): stesso punto e stessa quota
   const grid = new Map(), keep = new Set();
@@ -551,41 +586,67 @@ function fromRec(r, t){
 }
 function tLabel(){
   const v = +$('trange').value;
-  $('tlabel').textContent = v >= 0 ? 'adesso' : new Date(Date.now() + v * 1000).toLocaleTimeString('it-CH', {weekday:'short', hour:'2-digit', minute:'2-digit'});
+  $('tlabel').textContent = v >= 0 ? 'adesso' : new Date(Date.now() + v * 1000).toLocaleTimeString('it-CH', {weekday:'short', hour:'2-digit', minute:'2-digit', second:'2-digit'});
 }
 function goLive(){
   layer.clearLayers(); marks.clear();
   mode = 'live'; $('trange').value = 0; tLabel(); $('blive').classList.add('on');
   clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶';
-  render(); tick();
+  render(); tick(); streamOpen();
+}
+const minCache = new Map(); let minuteOK = true;
+async function getMinute(m0){
+  if (minCache.has(m0)) return minCache.get(m0);
+  const pr = getJSONorText(`${proxyBase()}/minute?t=${m0 + 30}`).catch(e => { minCache.delete(m0); if (/HTTP 4\d\d/.test(e.message)) minuteOK = false; throw e; });
+  minCache.set(m0, pr);
+  if (minCache.size > 40) minCache.delete(minCache.keys().next().value);
+  return pr;
 }
 async function loadAt(sec){
   try {
-    const d = await getJSONorText(`${proxyBase()}/history?t=${sec}`);
+    let list;
+    if (minuteOK) {
+      const m0 = Math.floor(sec / 60) * 60, d = await getMinute(m0);
+      if (sec - m0 > 45) getMinute(m0 + 60).catch(() => {});   // prepara il minuto dopo
+      const byKey = new Map();
+      for (const r of (d.snap?.ac || [])) { const v = fromRec(r, d.snap.t); if (v) byKey.set(v.hex || v.id, v); }
+      for (const [hex, pts] of (d.trk || [])) {                // posizioni al secondo (Alpi)
+        let p = null; for (const q of pts) { if (d.m0 + q[0] <= sec) p = q; else break; }
+        if (!p) p = pts[0];
+        const v = fromRec(['o' + hex, hex, 'o', p[1], p[2], p[3], p[4], p[5], p[6], OGN_T[p[7]] || bySpeed(p[5], p[3]), '', ''], d.m0 + p[0]);
+        if (v) byKey.set(hex, v);
+      }
+      list = [...byKey.values()];
+    } else {
+      const d = await getJSONorText(`${proxyBase()}/history?t=${sec}`);
+      list = (d.ac || []).map(r => fromRec(r, d.t || sec)).filter(Boolean);
+    }
     if (mode !== 'replay') return;
-    replayT = d.t || sec;
-    replayList = (d.ac || []).map(r => fromRec(r, replayT)).filter(Boolean);
-    $('clock').textContent = '⏪ ' + new Date(replayT * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
-    status('ogn', 'ok', replayList.filter(v => v.src === 'OGN').length); status('adsb', 'ok', replayList.filter(v => v.src === 'ADS-B').length);
+    replayT = sec; replayList = list;
+    $('clock').textContent = '⏪ ' + new Date(sec * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    status('ogn', 'ok', list.filter(v => v.src === 'OGN').length); status('adsb', 'ok', list.filter(v => v.src === 'ADS-B').length);
     render();
-  } catch (e) { $('clock').textContent = 'storico non disponibile'; }
+    if (sel) selRefresh();
+  } catch (e) { if (!minuteOK) return loadAt(sec); $('clock').textContent = 'storico non disponibile'; }
 }
 function seek(){
   tLabel();
   const v = +$('trange').value;
   if (v >= 0) return goLive();
-  if (mode === 'live') { layer.clearLayers(); marks.clear(); }
+  if (mode === 'live') { layer.clearLayers(); marks.clear(); streamClose(); }
   mode = 'replay'; $('blive').classList.remove('on');
   clearTimeout(histTimer); histTimer = setTimeout(() => loadAt(Math.floor(Date.now() / 1000) + v), 200);
 }
 $('trange').addEventListener('input', seek);
+let speed = 10; const SPEEDS = [1, 10, 60];
+$('bspeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('bspeed').textContent = '×' + speed; });
 $('blive').addEventListener('click', goLive);
 $('bplay').addEventListener('click', () => {
   if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶'; return; }
   if (+$('trange').value >= 0) $('trange').value = Math.max(+$('trange').min, -3600);
   $('bplay').textContent = '❚❚';
   seek();
-  playTimer = setInterval(() => { $('trange').value = +$('trange').value + 60; seek(); }, 800);
+  playTimer = setInterval(() => { const v = Math.min(0, +$('trange').value + speed / 4); $('trange').value = v; if (v >= 0) return goLive(); tLabel(); loadAt(Math.floor(Date.now() / 1000 + v)); }, 250);
 });
 async function checkHistory(){
   const el = $('hist-state');
@@ -609,7 +670,7 @@ $('altmax').value = S.altmax; altLbl();
 map.on('zoomstart', () => { zooming = true; });
 map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'live') tick(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) streamClose(); else if (mode === 'live') { tick(); streamOpen(); } });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
 $('fade').value = S.fade; $('fade').addEventListener('input', e => { S.fade = +e.target.value; osm.setOpacity(S.fade); save(); });
 $('proxy').value = S.proxy; $('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
@@ -635,8 +696,9 @@ $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('setbg').hidden) openSet(false); });
 let mv = null;
-map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(tick, 600); });
+map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(() => { tick(); streamOpen(); }, 600); });
 restart();
+streamOpen();
 loadDDB().then(checkHistory);
 setInterval(checkHistory, 5 * 60 * 1000);
 }
