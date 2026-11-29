@@ -104,7 +104,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v2.3</small></div>
+  <div class="brand">Voli<b>Amo</b> <small style="font:500 12px Barlow;color:var(--mute)">v2.4</small></div>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span>OGN <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S via adsb.lol"><span class="dot" id="st-adsb"></span>ADS-B <span id="n-adsb">–</span></div>
   <div class="pill" id="clock">–</div>
@@ -364,6 +364,7 @@ async function tick2(){
   for (const [k, v] of ac) if (Date.now() - v.seenAt > 5*60*1000) ac.delete(k);
   $('clock').textContent = new Date().toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
   render();
+  if (sel) selRefresh();
 }
 
 let mode = 'live', replayT = 0, replayList = [];
@@ -458,26 +459,38 @@ const selLayer = L.layerGroup().addTo(map);
 let sel = null, cursorMk = null;
 const hhmm = t => new Date(t * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
 async function select(v){
-  sel = {id:v.id, v, pts:[]};
+  sel = {id:v.id, hex:v.hex || '', v, pts:[], hist:[]};
   $('baro').hidden = false;
   $('bname').textContent = [v.model || SHORT[v.cat] || TYPES[v.cat].n, v.cn].filter(Boolean).join(' ');
   $('bsub').textContent = 'carico la traccia…';
   drawSel();
   let pts = [];
   if (proxyBase() && histOK) {
-    try { pts = (await getJSONorText(`${proxyBase()}/track?id=${encodeURIComponent(v.id)}&h=24`)).pts || []; } catch (e) {}
+    const q = v.hex ? `hex=${encodeURIComponent(v.hex)}` : `id=${encodeURIComponent(v.id)}`;
+    try { pts = (await getJSONorText(`${proxyBase()}/track?${q}&id=${encodeURIComponent(v.id)}&h=12`, false, 15000)).pts || []; } catch (e) {}
   }
-  for (const h of (ac.get(v.id)?.hist || [])) pts.push([Math.round(h[2] / 1000), h[0], h[1], h[3] ?? v.alt]);
-  pts = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2])).sort((a, b) => a[0] - b[0]);
-  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
-  pts = pts.filter((p, i) => p[0] <= ref + 60 && (i === 0 || p[0] - pts[i-1][0] >= 20));
-  let start = 0; // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti
-  for (let i = 1; i < pts.length; i++) if (pts[i][0] - pts[i-1][0] > 15*60) start = i;
-  pts = pts.slice(start);
   if (!sel || sel.id !== v.id) return;
-  sel.pts = pts;
-  $('bsub').textContent = pts.length > 1 ? `volo dalle ${hhmm(pts[0][0])} alle ${hhmm(pts[pts.length-1][0])}` +
-    (histOK ? '' : ' · solo da quando hai aperto la pagina') : 'traccia non ancora disponibile';
+  sel.hist = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2]));
+  selRefresh();
+}
+// unisce lo storico del server con le posizioni viste da quando la pagina è aperta, e tiene solo l'ultimo volo
+function selRefresh(){
+  if (!sel) return;
+  const v = sel.v, pts = sel.hist.slice();
+  const loc = ac.get(sel.id) || [...ac.values()].find(x => sel.hex && x.hex === sel.hex);
+  for (const h of (loc?.hist || [])) pts.push([Math.round(h[2] / 1000), h[0], h[1], h[3] ?? v.alt]);
+  if (mode === 'live' && loc) pts.push([Math.round(loc.seenAt / 1000), loc.lat, loc.lon, loc.alt]);
+  pts.sort((a, b) => a[0] - b[0]);
+  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
+  const out = [];
+  for (const p of pts) if (p[0] <= ref + 60 && (!out.length || p[0] - out[out.length-1][0] >= 5)) out.push(p);
+  let start = 0; // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti
+  for (let i = 1; i < out.length; i++) if (out[i][0] - out[i-1][0] > 15*60) start = i;
+  sel.pts = out.slice(start);
+  const n = sel.pts.length;
+  $('bsub').textContent = n > 1
+    ? `volo dalle ${hhmm(sel.pts[0][0])} alle ${hhmm(sel.pts[n-1][0])}` + (sel.hist.length ? '' : ' · traccia in costruzione da quando hai aperto la pagina')
+    : 'traccia in costruzione: si allunga a ogni nuova posizione';
   drawSel();
 }
 function drawSel(){
