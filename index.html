@@ -15,7 +15,7 @@
    COLOUR: bianco carta, inchiostro blu notte, rosso segnale svizzero; colori per tipo di aeromobile
    TYPE/LAYOUT: Barlow Condensed per cifre e titoli, Barlow per il testo; pannello a destra, foglio in basso su telefono */
 :root{--bg:#fff;--ink:#14202b;--mute:#5b6773;--line:#dfe3e8;--red:#e4002b;--panel:rgba(255,255,255,.97);
-  --c-glider:#0a3a8c;--c-para:#00c42b;--c-hang:#ff6a00;--c-power:#f0002c;--c-tow:#a100ff;--c-heli:#ff1fa0;--c-jet:#3c4652;--c-drone:#d9a400;--c-other:#6b7785}
+  --c-glider:#0a3a8c;--c-para:#00b82a;--c-hang:#00939a;--c-power:#111418;--c-tow:#a100ff;--c-heli:#e0007a;--c-jet:#5a6573;--c-drone:#8a5a2b;--c-other:#6b7785;--c-ta:#ffb000;--c-ra:#e4002b}
 @media (prefers-color-scheme:dark){:root{--bg:#0f1720;--ink:#e8edf2;--mute:#9aa6b2;--line:#2a3542;--panel:rgba(15,23,32,.97)}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
@@ -28,7 +28,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
 .dark-map .ac .lb{color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 /* sul satellite (sfondo scuro): aereo giallo, linea bianco, aliante azzurro */
-:root.dark-map{--c-power:#ff8a00;--c-jet:#ffb347;--c-glider:#3fb6ff;--c-hang:#ffd400}
+:root.dark-map{--c-power:#ffffff;--c-jet:#c8d0d8;--c-glider:#3fb6ff;--c-hang:#3ff0e0;--c-drone:#d9b38c}
 .pill{background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
 .dot{width:9px;height:9px;border-radius:50%;background:#adb5bd}.dot.ok{background:#2f9e44}.dot.err{background:var(--red)}.dot.wait{background:#f59f00}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -77,6 +77,22 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .ac.s2 svg{left:-9px;top:-9px;width:18px;height:18px}
 .ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
 .me{width:16px;height:16px;border-radius:50%;background:#0a6ed1;border:3px solid #fff;box-shadow:0 0 0 2px #0a6ed1}
+.mewrap{position:relative}.mewrap .me{position:absolute;left:-8px;top:-8px}
+.mealt{position:absolute;left:12px;top:-9px;background:#0a6ed1;color:#fff;font:700 12.5px/1 "Barlow Condensed";padding:3px 6px;border-radius:999px;white-space:nowrap}
+.mealt:empty{display:none}
+/* avvisi di traffico come TCAS: cerchio ambra = attenzione, quadrato rosso = rotta di collisione */
+.ac.al1::before,.ac.al2::before{content:"";position:absolute;left:-21px;top:-21px;width:42px;height:42px;box-sizing:border-box;pointer-events:none}
+.ac.al1::before{border:3px solid var(--c-ta);border-radius:50%}
+.ac.al2::before{border:3px solid var(--c-ra);border-radius:4px;animation:blink .7s infinite}
+.ac.al1 .lb,.ac.al2 .lb{background:var(--panel);padding:1px 4px;border-radius:4px}
+#tcas{position:fixed;z-index:1004;top:calc(max(10px,env(safe-area-inset-top)) + 50px);left:10px;right:64px;max-width:460px;
+  border-radius:12px;padding:8px 12px;color:#111;background:var(--c-ta);box-shadow:0 3px 14px rgba(0,0,0,.3);cursor:pointer}
+#tcas[hidden]{display:none}
+#tcas b{display:block;font:800 13px/1.1 Barlow;letter-spacing:.8px;text-transform:uppercase}
+#tcas span{display:block;font:700 18px/1.2 "Barlow Condensed"}
+#tcas small{display:block;font:600 12.5px Barlow;opacity:.85}
+#tcas.ra{background:var(--c-ra);color:#fff}
+#tcas.ra b{animation:blink .8s infinite}
 #toggle{display:none}
 #dock{position:fixed;z-index:1001;left:0;right:0;bottom:0;width:100%;padding-bottom:env(safe-area-inset-bottom);border-radius:14px 14px 0 0 !important;
   background:var(--panel);border-radius:14px;box-shadow:0 2px 14px rgba(0,0,0,.22);display:flex;flex-direction:column}
@@ -191,12 +207,13 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   </section>
 </div>
 
+<div id="tcas" hidden role="alert" aria-live="assertive"></div>
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
-    <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
     <h3>Aggiornamento ogni</h3>
@@ -399,7 +416,7 @@ function parseADSB(d){
     const cat = fixCat(base, gsK, altM, tp);
     const typeOK = !(HELI_T.test(tp) && cat !== 'heli');
     upsert({call:(a.flight || '').trim(), regLbl:typeOK && a.r && !isHex(a.r) ? a.r : '', cn:'', model:typeOK ? a.t || '' : '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
-      alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
+      alt:ft * 0.3048, altGeo:typeof a.alt_geom === 'number' ? a.alt_geom * 0.3048 - GEOID : NaN, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
     n++;
   }
@@ -475,10 +492,12 @@ async function tick2(){
 }
 
 let mode = 'live', replayT = 0, replayList = [];
+const GEOID = 50;   // m: in Svizzera l'ellissoide WGS84 sta ~50 m sotto il livello del mare (quote GPS "ellissoidiche" → quota s.l.m.)
 // alianti, parapendii e deltaplani senza segnale: l'icona resta, sbiadita, per 2 ore nell'ultima posizione nota
 const KEEPLOST = ['glider','para','hang'], LOST_MS = 2 * 3600 * 1000, isLost = (v, now) => now - v.seenAt > 90 * 1000;
 const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 15 ? 'adesso' : s < 90 ? s + ' s' : s < 3600 ? Math.round(s / 60) + '′' : Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0') + '′'; };
 const marks = new Map(); // id -> marcatore persistente
+const alerts = new Map(); // id -> {lvl:1 attenzione | 2 collisione, d, dz, t}
 // posizione stimata in un istante: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
 function predict(v, now){
   if (mode !== 'live' || v.ground || !(v.spd > 5) || now - v.seenAt > 60000) return [v.lat, v.lon];
@@ -542,15 +561,16 @@ function render(){
   for (const v of list) {
     if (v.src === 'OGN' && !v.model && !v.cn && ddb.size) { const i = ddb.get(v.hex); if (i && i.identified) { v.model = i.model; v.cn = i.cn; v.regLbl = i.reg; } }
     if (!keep.has(v)) continue; // doppione
+    if (follow && (selfIds.has(v.id) || (v.hex && selfIds.has(v.hex)))) continue; // sei tu (il tuo FLARM/tracker)
     if (S.hideground && v.ground) continue;
     const lost = isLost(v, NOW);
     if (NOW - v.seenAt > (KEEPLOST.includes(v.cat) ? (mode === 'live' ? LOST_MS : 3*60*1000) : 3*60*1000)) continue;
     if (S.altmax < 13000 && v.alt > S.altmax) continue;
-    const cat = v.towing ? 'tow' : v.cat, color = css(TYPES[cat].c);
+    const al = alerts.get(v.id), cat = v.towing ? 'tow' : v.cat, color = al ? css(al.lvl === 2 ? '--c-ra' : '--c-ta') : css(TYPES[cat].c);
     const rot = ['para','heli','drone','other'].includes(cat) ? 0 : v.trk;
-    const html = `<div class="ac ${sz}${lost ? ' lost' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color)}</div>` +
+    const html = `<div class="ac ${sz}${lost ? ' lost' : ''}${al ? ' al' + al.lvl : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color)}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
-        : `<span class="lb">${v.model || v.cn || v.call ? esc([v.model, v.cn || v.call].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
+        : `<span class="lb">${v.model || v.cn || v.call ? esc([v.model, v.cn || v.call].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${al && al.dz != null ? ` <b>${al.dz >= 0 ? '+' : '−'}${Math.abs(Math.round(al.dz / 10) * 10)}</b>` : ''}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
     const [lat, lon] = predict(v, NOW);
     seen.add(v.id);
     let m = marks.get(v.id);
@@ -930,14 +950,18 @@ async function keepAwake(on){
 const recenter = () => { if (follow && me) map.panTo(me, {animate:true, duration:.6}); };
 function locOn(){
   if (!navigator.geolocation) { alert('Il telefono non permette la localizzazione.'); return; }
-  follow = true; lastUser = 0; $('locme').classList.add('on', 'wait'); $('locme').setAttribute('aria-pressed', 'true');
+  follow = true; lastUser = 0; myHist = []; selfIds.clear(); audioInit(); $('locme').classList.add('on', 'wait'); $('locme').setAttribute('aria-pressed', 'true');
   keepAwake(true);
   watchId = navigator.geolocation.watchPosition(p => {
     $('locme').classList.remove('wait');
     const first = !me;
     me = L.latLng(p.coords.latitude, p.coords.longitude);
-    if (!meMarker) meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="me"></div>', className:'', iconSize:[16,16]}), interactive:false, zIndexOffset:1000}).addTo(map);
+    myPoint(p);
+    if (!meMarker) meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="mewrap"><div class="me"></div><span class="mealt"></span></div>', className:'', iconSize:[0,0]}), interactive:false, zIndexOffset:1000}).addTo(map);
     else meMarker.setLatLng(me);
+    const ms = myState(), el = meMarker.getElement()?.querySelector('.mealt');
+    if (el) el.textContent = ms && ms.alt != null ? fmtAlt(ms.alt) + (Math.abs(ms.vz) >= 0.5 ? (ms.vz > 0 ? ' ▲' : ' ▼') + Math.abs(ms.vz).toFixed(1) : '') : '';
+    checkTraffic();
     const acc = Math.min(2000, p.coords.accuracy || 0);
     if (!meAcc) meAcc = L.circle(me, {radius:acc, color:'#0a6ed1', weight:1, fillColor:'#0a6ed1', fillOpacity:.1, interactive:false}).addTo(map);
     else meAcc.setLatLng(me).setRadius(acc);
@@ -952,7 +976,7 @@ function locOff(){
   follow = false;
   if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
   if (meMarker) { map.removeLayer(meMarker); meMarker = null; } if (meAcc) { map.removeLayer(meAcc); meAcc = null; }
-  me = null; keepAwake(false);
+  me = null; myHist = []; keepAwake(false); alerts.clear(); $('tcas').hidden = true; render();
   $('locme').classList.remove('on', 'wait'); $('locme').setAttribute('aria-pressed', 'false');
 }
 $('locme').addEventListener('click', () => follow ? locOff() : locOn());
@@ -960,6 +984,93 @@ $('locme').addEventListener('click', () => follow ? locOff() : locOn());
 ['pointerdown', 'touchstart', 'wheel'].forEach(ev => $('map').addEventListener(ev, () => { lastUser = Date.now(); }, {passive:true}));
 setInterval(() => { if (follow && me && lastUser && Date.now() - lastUser > BACK_MS && map.getCenter().distanceTo(me) > 30) { lastUser = 0; recenter(); } }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && follow) keepAwake(true); });
+
+/* ---------- Avvisi di traffico (solo con Localizzami acceso) ----------
+   La tua posizione e quota vengono dal GPS del telefono; quelle degli altri da OGN (FLARM, FANET…) e ADS-B.
+   Si calcola il punto di massimo avvicinamento nei prossimi 60 secondi, sopra e sotto di te:
+   - ambra (cerchio): entro ~1 km e ±300 m, oppure in arrivo entro 60 s
+   - rosso (quadrato): rotta di collisione, entro ~300 m e ±150 m nei prossimi 30 s
+   NON sostituisce FLARM: i dati arrivano con qualche secondo di ritardo e non tutti sono visibili. */
+let myHist = [], audioCtx = null, lastBeep = 0, prevAlert = new Set();
+const selfIds = new Set();
+const ANDROID = /Android/i.test(navigator.userAgent);
+function myPoint(p){
+  const c = p.coords, t = Date.now();
+  let alt = typeof c.altitude === 'number' && isFinite(c.altitude) ? c.altitude - (ANDROID ? GEOID : 0) : null;   // Android: quota ellissoidica
+  if (alt != null && c.altitudeAccuracy != null && c.altitudeAccuracy > 60) alt = null;   // quota troppo imprecisa
+  myHist.push({t, lat:c.latitude, lon:c.longitude, alt, spd:c.speed, hdg:c.heading});
+  while (myHist.length && t - myHist[0].t > 30000) myHist.shift();
+}
+function myState(){
+  const n = myHist.length; if (!n) return null;
+  const L1 = myHist[n-1], t = Date.now();
+  // velocità e rotta: dal GPS, oppure dalle posizioni degli ultimi secondi
+  let vx = 0, vy = 0;
+  if (L1.spd != null && L1.hdg != null && isFinite(L1.hdg) && L1.spd > 0.5) { const a = L1.hdg * Math.PI / 180; vx = L1.spd * Math.sin(a); vy = L1.spd * Math.cos(a); }
+  else { const a = myHist.find(h => L1.t - h.t <= 10000 && L1.t - h.t >= 3000); if (a) { const dt = (L1.t - a.t) / 1000; vx = (L1.lon - a.lon) * 111320 * Math.cos(L1.lat * Math.PI / 180) / dt; vy = (L1.lat - a.lat) * 110574 / dt; } }
+  // vario: dalle quote degli ultimi 4–12 secondi (la quota GPS è rumorosa)
+  let vz = 0; const wa = myHist.filter(h => h.alt != null);
+  if (wa.length >= 2) { const b = wa[wa.length-1], a = wa.find(h => b.t - h.t <= 12000 && b.t - h.t >= 4000); if (a) vz = (b.alt - a.alt) / ((b.t - a.t) / 1000); }
+  return {lat:L1.lat, lon:L1.lon, alt:L1.alt, vx, vy, vz, age:t - L1.t};
+}
+function checkTraffic(){
+  const had = alerts.size; alerts.clear();
+  const m = follow && mode === 'live' ? myState() : null;
+  if (!m || m.age > 30000) { $('tcas').hidden = true; if (had) render(); return; }
+  const now = Date.now(), cl = Math.cos(m.lat * Math.PI / 180);
+  let worst = null;
+  for (const v of ac.values()) {
+    if (v.ground || now - v.seenAt > 20000 || selfIds.has(v.id) || (v.hex && selfIds.has(v.hex))) continue;
+    const [la, lo] = predict(v, now);
+    const x = (lo - m.lon) * 111320 * cl, y = (la - m.lat) * 110574, d = Math.hypot(x, y);
+    if (d > 8000) continue;
+    const alt = v.src === 'ADS-B' && isFinite(v.altGeo) ? v.altGeo : v.alt;
+    const s = (v.spd || 0) / 3.6, a = (v.trk || 0) * Math.PI / 180, vx = s * Math.sin(a), vy = s * Math.cos(a);
+    // sei tu? (il tuo FLARM/tracker visto su OGN): stesso punto, stessa quota, stessa velocità
+    if (d < 80 && (m.alt == null || Math.abs(alt - m.alt) < 60) && Math.hypot(vx - m.vx, vy - m.vy) < 5) { selfIds.add(v.id); if (v.hex) selfIds.add(v.hex); continue; }
+    const wx = vx - m.vx, wy = vy - m.vy, w2 = wx * wx + wy * wy;
+    const t = w2 > 0.25 ? Math.min(60, Math.max(0, -(x * wx + y * wy) / w2)) : 0;
+    const dH = Math.hypot(x + wx * t, y + wy * t);
+    let dz0 = null, dzT = null;
+    if (m.alt != null) { dz0 = alt - m.alt; dzT = dz0 + ((isFinite(v.vz) ? v.vz : 0) - m.vz) * t; }
+    const vMin = dz0 == null ? null : (dz0 * dzT <= 0 ? 0 : Math.min(Math.abs(dz0), Math.abs(dzT)));   // si incrociano in quota?
+    let lvl = 0;
+    if (m.alt != null && ((t <= 30 && dH < 300 && vMin < 150) || (d < 300 && Math.abs(dz0) < 150))) lvl = 2;
+    else if ((t <= 60 && dH < 1000 && (vMin == null || vMin < 300)) || (d < 1500 && (dz0 == null || Math.abs(dz0) < 300))) lvl = 1;
+    if (!lvl) continue;
+    const al = {lvl, d, dz:dz0, t, v};
+    alerts.set(v.id, al);
+    if (!worst || lvl > worst.lvl || (lvl === worst.lvl && d < worst.d)) worst = al;
+  }
+  // pannello in alto e suono
+  const box = $('tcas');
+  if (!worst) { box.hidden = true; prevAlert = new Set(); if (had) render(); return; }
+  const v = worst.v, name = [v.model, v.cn || v.call].filter(Boolean).join(' ') || (SHORT[v.cat] || 'Velivolo');
+  const dist = worst.d < 1000 ? Math.round(worst.d / 10) * 10 + ' m' : (worst.d / 1000).toFixed(1) + ' km';
+  const vert = worst.dz == null ? 'quota tua sconosciuta' : Math.abs(worst.dz) < 30 ? 'alla tua quota' : Math.round(Math.abs(worst.dz) / 10) * 10 + ' m ' + (worst.dz > 0 ? 'sopra' : 'sotto');
+  const vtrend = isFinite(v.vz) && Math.abs(v.vz) >= 1 ? (v.vz > 0 ? ' ↑' : ' ↓') : '';
+  box.className = worst.lvl === 2 ? 'ra' : '';
+  box.innerHTML = `<b>${worst.lvl === 2 ? '⚠ Rotta di collisione' : '⚠ Traffico vicino'}</b><span>${esc(name)} · ${dist} · ${vert}${vtrend}</span>` +
+    (worst.t > 2 && worst.t < 60 ? `<small>massimo avvicinamento tra ${Math.round(worst.t)} s${alerts.size > 1 ? ' · ' + others(alerts.size - 1) : ''}</small>` : alerts.size > 1 ? `<small>${others(alerts.size - 1)}</small>` : '');
+  box.hidden = false;
+  box.onclick = () => { lastUser = Date.now(); map.panTo(v.lat ? [v.lat, v.lon] : me); };
+  const nowSet = new Set(alerts.keys()), fresh = [...nowSet].some(k => !prevAlert.has(k));
+  if (worst.lvl === 2 && now - lastBeep > 2000) { beep(true); lastBeep = now; }
+  else if (worst.lvl === 1 && fresh) { beep(false); lastBeep = now; }
+  prevAlert = nowSet;
+  render();
+}
+const others = n => n === 1 ? '1 altro vicino' : n + ' altri vicini';
+function audioInit(){ try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); } catch (e) { audioCtx = null; } }
+function beep(urgent){
+  try { navigator.vibrate?.(urgent ? [200, 100, 200] : 120); } catch (e) {}
+  if (!audioCtx) return;
+  const tone = (f, t0, d) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = f; o.type = 'square';
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime + t0); g.gain.exponentialRampToValueAtTime(0.15, audioCtx.currentTime + t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + t0 + d); o.connect(g).connect(audioCtx.destination); o.start(audioCtx.currentTime + t0); o.stop(audioCtx.currentTime + t0 + d + 0.05); };
+  if (urgent) { tone(1400, 0, .15); tone(1400, .22, .15); tone(1400, .44, .15); } else tone(900, 0, .2);
+}
+setInterval(() => { if (follow) checkTraffic(); }, 1000);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 $('gear').addEventListener('click', () => openSet(true));
 $('setclose').addEventListener('click', () => openSet(false));
