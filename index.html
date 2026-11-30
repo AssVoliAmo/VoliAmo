@@ -222,7 +222,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -597,13 +597,36 @@ function render(){
     const other = pick === o ? v : o; if (!pick.model && other.model) pick.model = other.model; byHex.set(v.hex, pick); } }
   // doppioni con codici diversi (es. FLARM + FANET sullo stesso parapendio): stesso punto e stessa quota
   const grid = new Map(), keep = new Set();
-  const ordered = list.filter(v => !v.hex || byHex.get(v.hex) === v).sort((a, b) => (b.model || b.cn ? 1 : 0) - (a.model || a.cn ? 1 : 0) || (marks.has(b.id) ? 1 : 0) - (marks.has(a.id) ? 1 : 0) || b.seenAt - a.seenAt);
+  // ordine di preferenza: chi ha più informazioni (modello, sigla, nominativo), poi quello già sulla carta, poi il più recente
+  const info = v => (v.model ? 2 : 0) + (v.cn || v.call ? 1 : 0) + (v.anon ? -2 : 0);
+  const ordered = list.filter(v => !v.hex || byHex.get(v.hex) === v).sort((a, b) => info(b) - info(a) || (marks.has(b.id) ? 1 : 0) - (marks.has(a.id) ? 1 : 0) || b.seenAt - a.seenAt);
+  // stesso velivolo visto da due apparecchi (es. FLARM + transponder/ADS-B, o FLARM + FANET) con codici diversi:
+  // si confrontano le posizioni stimate allo stesso istante, la quota, la velocità e la rotta
+  const MOTOR = ['power','tow','jet','heli','drone','other'];
+  const sameKind = (a, b) => a.cat === b.cat || (MOTOR.includes(a.cat) && MOTOR.includes(b.cat));   // mai unire aliante e trainatore
+  const altOf = v => v.src === 'ADS-B' && isFinite(v.altGeo) ? v.altGeo : v.alt;
+  const pos = new Map();
+  for (const v of ordered) pos.set(v, predict(v, NOW));
   for (const v of ordered) {
-    const gx = Math.round(v.lat / 0.003), gy = Math.round(v.lon / 0.004); let dup = false;
+    const [la, lo] = pos.get(v), gx = Math.round(la / 0.006), gy = Math.round(lo / 0.008);
+    let dup = null;
     for (let i = -1; i <= 1 && !dup; i++) for (let j = -1; j <= 1 && !dup; j++)
-      for (const o of grid.get((gx + i) + ':' + (gy + j)) || [])
-        if (o.cat === v.cat && Math.abs(o.lat - v.lat) < 0.0018 && Math.abs(o.lon - v.lon) < 0.0025 && Math.abs(o.alt - v.alt) < 80 && Math.abs(o.seenAt - v.seenAt) < 30000) { dup = true; break; }
-    if (dup) continue;
+      for (const o of grid.get((gx + i) + ':' + (gy + j)) || []) {
+        if (!sameKind(o, v) || Math.abs(o.seenAt - v.seenAt) > 60000) continue;
+        const [la2, lo2] = pos.get(o), d = kmDist(la, lo, la2, lo2) * 1000;
+        const sp = Math.max(o.spd || 0, v.spd || 0);
+        const dMax = Math.max(250, sp / 3.6 * 4);                                   // 250 m o 4 secondi di volo
+        const zMax = o.src !== v.src ? 200 : 100;                                    // tra OGN (GPS) e ADS-B (barometrica) la quota può differire
+        const dTrk = Math.abs((((o.trk || 0) - (v.trk || 0)) % 360 + 540) % 360 - 180);
+        const sameMove = sp < 40 || (Math.abs((o.spd || 0) - (v.spd || 0)) < Math.max(40, sp * .3) && dTrk < 40);
+        if (d < dMax && Math.abs(altOf(o) - altOf(v)) < zMax && sameMove) { dup = o; break; }
+      }
+    if (dup) {   // il doppione passa le sue informazioni a quello che resta
+      if (!dup.model && v.model) dup.model = v.model;
+      if (!dup.call && v.call) dup.call = v.call;
+      if (!dup.regLbl && v.regLbl) dup.regLbl = v.regLbl;
+      continue;
+    }
     const k = gx + ':' + gy; (grid.get(k) || grid.set(k, []).get(k)).push(v); keep.add(v);
   }
   // traino: aereo lento appena davanti a un aliante, stessa quota e stessa rotta (oppure dichiarato "traino" in OGN)
