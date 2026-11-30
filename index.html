@@ -133,6 +133,10 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .pnote{font-size:12px;color:var(--mute);margin:4px 0 6px}
 #gear{position:fixed;z-index:1002;top:max(10px,env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;padding:0}
 #gear svg{width:24px;height:24px;fill:currentColor}
+#locme{position:fixed;z-index:1002;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;padding:0}
+#locme svg{width:24px;height:24px;fill:currentColor}
+#locme.on{background:#0a6ed1;color:#fff}
+#locme.wait svg{animation:blink 1.2s infinite}
 #setbg{position:fixed;inset:0;z-index:1003;background:rgba(0,0,0,.35);display:flex;justify-content:flex-end}
 #setbg[hidden]{display:none}
 #setp{background:var(--panel);width:min(380px,100%);height:100%;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 18px 24px;box-shadow:-4px 0 20px rgba(0,0,0,.2)}
@@ -187,10 +191,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   </section>
 </div>
 
+<button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -199,7 +204,6 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <h3>Unità quota</h3>
     <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn" id="locate" type="button">Centra su di me</button>
       <button class="btn primary" id="save" type="button">Salva</button>
     </div>
     <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Uso personale, non commerciale.</p>
@@ -251,7 +255,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 /* ---------- mappa ---------- */
-const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([S.view[0], S.view[1]], S.view[2]);
+// all'apertura la carta parte sempre da Faido, in Valle Leventina
+const HOME = [46.477, 8.797, 11];
+const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([HOME[0], HOME[1]], HOME[2]);
 map.attributionControl.setPrefix(false).setPosition('bottomright');
 /* carte di sfondo: si cambiano toccando VoliAmo in alto a sinistra */
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
@@ -912,14 +918,48 @@ $('save').addEventListener('click', () => {
   $('save').textContent = 'Salvato ✓'; setTimeout(() => { $('save').textContent = 'Salva'; openSet(false); }, 900);
 });
 $('unit').addEventListener('change', () => { S.unit = $('unit').value; save(); altLbl(); render(); });
-$('locate').addEventListener('click', () => {
-  if (!navigator.geolocation) return;
-  navigator.geolocation.watchPosition(p => {
+/* ---------- Localizzami: la carta ti segue; se la sposti torna da te dopo 10 secondi ---------- */
+let follow = false, watchId = null, meAcc = null, lastUser = 0, wakeLock = null;
+const BACK_MS = 10000;
+async function keepAwake(on){
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock && !document.hidden) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { wakeLock = null; }
+}
+const recenter = () => { if (follow && me) map.panTo(me, {animate:true, duration:.6}); };
+function locOn(){
+  if (!navigator.geolocation) { alert('Il telefono non permette la localizzazione.'); return; }
+  follow = true; lastUser = 0; $('locme').classList.add('on', 'wait'); $('locme').setAttribute('aria-pressed', 'true');
+  keepAwake(true);
+  watchId = navigator.geolocation.watchPosition(p => {
+    $('locme').classList.remove('wait');
+    const first = !me;
     me = L.latLng(p.coords.latitude, p.coords.longitude);
-    if (!meMarker) { meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="me"></div>', className:'', iconSize:[16,16]})}).addTo(map); map.setView(me, 11); }
+    if (!meMarker) meMarker = L.marker(me, {icon:L.divIcon({html:'<div class="me"></div>', className:'', iconSize:[16,16]}), interactive:false, zIndexOffset:1000}).addTo(map);
     else meMarker.setLatLng(me);
-  }, () => {}, {enableHighAccuracy:true});
-});
+    const acc = Math.min(2000, p.coords.accuracy || 0);
+    if (!meAcc) meAcc = L.circle(me, {radius:acc, color:'#0a6ed1', weight:1, fillColor:'#0a6ed1', fillOpacity:.1, interactive:false}).addTo(map);
+    else meAcc.setLatLng(me).setRadius(acc);
+    if (first) map.setView(me, Math.max(map.getZoom(), 12));
+    else if (Date.now() - lastUser > BACK_MS) recenter();
+  }, err => {
+    $('locme').classList.remove('wait');
+    if (err.code === 1) { locOff(); alert('Per localizzarti serve il permesso di posizione per questo sito (Impostazioni del telefono → Safari/Chrome → Posizione).'); }
+  }, {enableHighAccuracy:true, maximumAge:2000, timeout:20000});
+}
+function locOff(){
+  follow = false;
+  if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null;
+  if (meMarker) { map.removeLayer(meMarker); meMarker = null; } if (meAcc) { map.removeLayer(meAcc); meAcc = null; }
+  me = null; keepAwake(false);
+  $('locme').classList.remove('on', 'wait'); $('locme').setAttribute('aria-pressed', 'false');
+}
+$('locme').addEventListener('click', () => follow ? locOff() : locOn());
+// quando tocchi, trascini o zoomi la carta, il ritorno automatico aspetta 10 secondi
+['pointerdown', 'touchstart', 'wheel'].forEach(ev => $('map').addEventListener(ev, () => { lastUser = Date.now(); }, {passive:true}));
+setInterval(() => { if (follow && me && lastUser && Date.now() - lastUser > BACK_MS && map.getCenter().distanceTo(me) > 30) { lastUser = 0; recenter(); } }, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && follow) keepAwake(true); });
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 $('gear').addEventListener('click', () => openSet(true));
 $('setclose').addEventListener('click', () => openSet(false));
