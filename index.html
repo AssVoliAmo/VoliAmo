@@ -129,6 +129,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .photo img{height:58px;width:auto;max-width:130px;border-radius:6px;object-fit:cover;display:block;background:var(--line)}
 .photo span{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 .ihead .photo{margin-left:auto}
+.ihead .hide{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;font:600 12px Barlow;padding:4px 10px;cursor:pointer}
 .ihead .photo:not([hidden])+.x{margin-left:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 0 2px}
 .stats div{display:flex;flex-direction:column;align-items:flex-start;padding:2px 0}
@@ -198,7 +199,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <div class="ihead"><div class="ico" id="tico"></div><div class="nm"><b>Termica</b><span id="tsub"></span></div><div class="stats" id="tstats"></div><button class="x" id="tclose" type="button" aria-label="Chiudi">×</button></div>
   </section>
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
-    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="hide" id="bhide" type="button" title="Non mostrare più questo oggetto (es. antenna o tracker fisso)">Nascondi</button><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
     <div id="btip"></div><div id="bfig"><svg id="bsvg"></svg></div>
     <span id="bsub" hidden></span>
   </section>
@@ -233,7 +234,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -564,7 +565,8 @@ const GEOID = 50;   // m: in Svizzera l'ellissoide WGS84 sta ~50 m sotto il live
 const KEEPLOST = ['glider','para','hang'], LOST_MS = 2 * 3600 * 1000, isLost = (v, now) => now - v.seenAt > 90 * 1000;
 const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 15 ? 'adesso' : s < 90 ? s + ' s' : s < 3600 ? Math.round(s / 60) + '′' : Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0') + '′'; };
 const marks = new Map(); // id -> marcatore persistente
-const alerts = new Map(); // id -> {lvl:1 attenzione | 2 collisione, d, dz, t}
+const alerts = new Map();
+const hidden = new Set((() => { try { return JSON.parse(store?.getItem('vv-hidden') || '[]'); } catch (e) { return []; } })()); // id -> {lvl:1 attenzione | 2 collisione, d, dz, t}
 // posizione stimata in un istante: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
 function predict(v, now){
   if (mode !== 'live' || v.ground || !(v.spd > 5) || now - v.seenAt > 60000) return [v.lat, v.lon];
@@ -669,7 +671,9 @@ function render(){
     if (!keep.has(v)) continue; // doppione
     if (follow && (selfIds.has(v.id) || (v.hex && selfIds.has(v.hex)))) continue; // sei tu (il tuo FLARM/tracker)
     if (S.hideground && v.ground) continue;
+    if (hidden.has(v.hex || v.id)) continue;                         // nascosto a mano (antenne, tracker fissi…)
     const gnd = onGround(v);
+    if (/^unknown$/i.test(v.model || '') && v.cn === 'L2') continue;   // tracker fisso "Unknown L2" (antenna LILC2): sempre fermo, non è un velivolo
     const lost = isLost(v, NOW);
     if (NOW - v.seenAt > (KEEPLOST.includes(v.cat) ? (mode === 'live' ? LOST_MS : 3*60*1000) : 3*60*1000)) continue;
     if (S.altmax < 13000 && v.alt > S.altmax) continue;
@@ -949,6 +953,20 @@ $('bfig').addEventListener('pointerdown', e => { $('bfig').setPointerCapture?.(e
     tip.style.cssText = 'position:fixed;z-index:1005;left:10px;right:64px;max-width:420px;top:calc(max(10px,env(safe-area-inset-top)) + 50px);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font:500 13px Barlow;box-shadow:0 3px 12px rgba(0,0,0,.25)'; }
   tip.textContent = t; tip.hidden = false; clearTimeout(tip._t); tip._t = setTimeout(() => tip.hidden = true, 6000);
 }));
+$('bhide').addEventListener('click', () => {
+  if (!sel) return;
+  const k = sel.v.hex || sel.v.id, name = $('bname').textContent;
+  if (!confirm(`Nascondere "${name}" dalla carta? (si può ripristinare da ⓘ Info)`)) return;
+  hidden.add(k); try { store?.setItem('vv-hidden', JSON.stringify([...hidden])); } catch (e) {}
+  closeSel(); render(); hiddenInfo();
+});
+function hiddenInfo(){
+  let el = $('hid-state');
+  if (!el) { el = document.createElement('p'); el.id = 'hid-state'; el.className = 'sub'; $('hist-state').after(el); }
+  el.innerHTML = hidden.size ? `Oggetti nascosti: ${hidden.size} · <a href="#" id="hid-reset">mostrali di nuovo</a>` : '';
+  const a = $('hid-reset'); if (a) a.onclick = e => { e.preventDefault(); hidden.clear(); try { store?.setItem('vv-hidden', '[]'); } catch (x) {} hiddenInfo(); render(); };
+}
+hiddenInfo();
 const closeSel = () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } thSel = null; $('tcard').hidden = true; drawThermals(); };
 $('bclose').addEventListener('click', closeSel);
 // tocco sulla carta: se c'è un velivolo vicino al dito (entro ~32 px) lo apre, altrimenti chiude la scheda
@@ -1393,7 +1411,7 @@ setInterval(() => { if (mode === 'live' && !document.hidden) loadThermals(true);
 map.on('zoomend', drawThermals);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.1</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.3</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
