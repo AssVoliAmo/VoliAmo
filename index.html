@@ -138,6 +138,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .stats .up{color:#0a8a2a}.stats .dn{color:#d0002a}
 .ac.lost{opacity:.38;filter:grayscale(.35)}
 .ac.gnd{opacity:.5}   /* fermo a terra */
+/* termiche vive */
+.th{position:relative;cursor:pointer}
+.th svg{position:absolute;overflow:visible}
+.th .tl{position:absolute;white-space:nowrap;font:600 12.5px/1 "Barlow Condensed";color:#222;background:#fff;border:1.2px solid;border-radius:999px;padding:0 7px;height:20px;display:inline-flex;align-items:center;box-sizing:border-box}
+.dark-map .th .tl{background:rgba(10,14,20,.6);color:#ffe98a}
 .ac .ago{font-weight:600;color:#5b6773}
 #box{padding:4px 8px}
 .brow{display:flex;align-items:center;gap:6px;min-height:46px}
@@ -189,6 +194,9 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 
 <div id="dock">
+  <section id="tcard" hidden aria-label="Termica selezionata" style="padding:8px 12px 6px">
+    <div class="ihead"><div class="ico" id="tico"></div><div class="nm"><b>Termica</b><span id="tsub"></span></div><div class="stats" id="tstats"></div><button class="x" id="tclose" type="button" aria-label="Chiudi">×</button></div>
+  </section>
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
     <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
     <div id="btip"></div><div id="bfig"><svg id="bsvg"></svg></div>
@@ -225,7 +233,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -303,6 +311,8 @@ setBase(S.map);
 $('brand').addEventListener('click', () => { setBase(S.map === 'sat' ? 'osm' : 'sat'); save(); render(); if (sel) drawSel(); });
 
 /* ---------- traffico ---------- */
+map.createPane('thermals'); map.getPane('thermals').style.zIndex = 390;
+const thermLayer = L.layerGroup().addTo(map);
 const trailLayer = L.layerGroup().addTo(map), ropeLayer = L.layerGroup().addTo(map), layer = L.layerGroup().addTo(map), ropes = [];
 const ac = new Map(); // id -> {..., hist:[[lat,lon,t]]}
 let me = null, meMarker = null;
@@ -742,6 +752,7 @@ async function showPhoto(v){
   a.title = 'Foto di ' + ph.by + ' su Planespotters.net'; a.hidden = false;
 }
 async function select(v){
+  thSel = null; $('tcard').hidden = true;
   showPhoto(v);
   if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; }
   sel = {id:v.id, hex:v.hex || '', v, pts:[], hist:[]};
@@ -938,7 +949,7 @@ $('bfig').addEventListener('pointerdown', e => { $('bfig').setPointerCapture?.(e
     tip.style.cssText = 'position:fixed;z-index:1005;left:10px;right:64px;max-width:420px;top:calc(max(10px,env(safe-area-inset-top)) + 50px);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font:500 13px Barlow;box-shadow:0 3px 12px rgba(0,0,0,.25)'; }
   tip.textContent = t; tip.hidden = false; clearTimeout(tip._t); tip._t = setTimeout(() => tip.hidden = true, 6000);
 }));
-const closeSel = () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } };
+const closeSel = () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } thSel = null; $('tcard').hidden = true; drawThermals(); };
 $('bclose').addEventListener('click', closeSel);
 // tocco sulla carta: se c'è un velivolo vicino al dito (entro ~32 px) lo apre, altrimenti chiude la scheda
 map.on('click', e => {
@@ -1002,7 +1013,7 @@ function goLive(){
   mode = 'live'; winEnd = null; replayT = 0; setWin(); $('trange').value = 0; tLabel();
   clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎';
   status('ogn', 'wait'); status('adsb', 'wait');
-  render(); tick(); streamOpen();
+  render(); tick(); streamOpen(); thLoadedFor = 0; drawThermals();
 }
 const minCache = new Map(); let minuteOK = true;
 async function getMinute(m0){
@@ -1045,6 +1056,7 @@ async function loadAt(sec){
     $('st-ogn').parentElement.title = oldOgn ? 'OGN: oltre 24 ore non si conserva (regole OGN)' : 'Open Glider Network';
     render();
     if (sel) selRefresh();
+    loadThermals(); drawThermals();
   } catch (e) { if (!minuteOK) return loadAt(sec); status('ogn', 'err', '✕'); status('adsb', 'err', '✕'); }
 }
 $('trange').addEventListener('input', () => {
@@ -1118,6 +1130,7 @@ async function checkHistory(){
     showReplay(histOK);
     if (histOK) {
       histFrom = d.from; histFromOgn = d.fromOgn || d.from; setWin();
+      if (!thLoadedFor && mode === 'live' && !thEvents.size) loadThermals(true);
       const h = (d.now - histFrom) / 3600;
       el.textContent = `Storico attivo: ${h >= 48 ? Math.floor(h / 24) + ' giorni' : Math.round(h * 10) / 10 + ' ore'} registrati · ADS-B fino a 7 giorni, OGN 24 ore` + (d.lastHour != null ? ` · ultima ora: ${d.lastHour} minuti su 60.` : '.');
     } else el.textContent = 'Storico attivo ma ancora vuoto: si riempie un minuto alla volta.';
@@ -1279,9 +1292,108 @@ function beep(urgent){
   if (urgent) { tone(1400, 0, .15); tone(1400, .22, .15); tone(1400, .44, .15); } else tone(900, 0, .2);
 }
 setInterval(() => { if (follow) checkTraffic(); }, 1000);
+
+/* ---------- Termiche vive ----------
+   Una termica nasce quando un aliante, parapendio o deltaplano gira (almeno ~1,7 giri) e sale più di 0,5 m/s.
+   Le scopre il worker dai tracciati al secondo (per tutti, anche prima di aprire la pagina) e la pagina stessa
+   dalle posizioni che riceve. Restano visibili 3 ore: piene se fresche, poi sempre più sbiadite. */
+const TH_KEEP = 3 * 3600, thEvents = new Map();   // chiave hex+tempo -> [t, hex, lat, lon, vz, alt, cat]
+let thSel = null, thLoadedFor = 0, thLastLocal = new Map();
+function addThermalEvent(e){ thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e); }
+async function loadThermals(force){
+  if (!proxyBase() || !histOK) return;
+  const ref = mode === 'live' ? 0 : Math.round(replayT / 300) * 300;
+  if (!force && ref === thLoadedFor && mode !== 'live') return;
+  thLoadedFor = ref;
+  try {
+    const d = await getJSONorText(`${proxyBase()}/thermals?h=3${ref ? '&t=' + (ref + 300) : ''}`);
+    for (const e of d.ev || []) addThermalEvent(e);
+    drawThermals();
+  } catch (e) {}
+}
+// scoperta locale: dalle posizioni al secondo che arrivano alla pagina
+function detectLocal(){
+  if (mode !== 'live') return;
+  const now = Date.now();
+  for (const v of ac.values()) {
+    if (!['glider','para','hang'].includes(v.cat) || v.anon || !v.hist || v.hist.length < 15) continue;
+    if (now - (thLastLocal.get(v.id) || 0) < 30000) continue;
+    const H = v.hist.filter(h => now - h[2] < 75000);
+    if (H.length < 15) continue;
+    let turn = 0, prev = null;
+    for (let i = 1; i < H.length; i++) {
+      const dy = H[i][0] - H[i-1][0], dx = (H[i][1] - H[i-1][1]) * Math.cos(H[i][0] * Math.PI / 180);
+      if (Math.hypot(dx, dy) < 0.00004) continue;                     // meno di ~4 m: ignora
+      const b = Math.atan2(dx, dy) * 180 / Math.PI;
+      if (prev != null) turn += ((b - prev) % 360 + 540) % 360 - 180;
+      prev = b;
+    }
+    const a = H[0], z = H[H.length - 1], dt = (z[2] - a[2]) / 1000;
+    if (dt < 20 || Math.abs(turn) < 600 || a[3] == null || z[3] == null) continue;
+    const vz = (z[3] - a[3]) / dt; if (vz < 0.5) continue;
+    let la = 0, lo = 0, top = -1e9; for (const h of H) { la += h[0]; lo += h[1]; top = Math.max(top, h[3] || 0); }
+    addThermalEvent([Math.round(now / 1000), v.hex || v.id, la / H.length, lo / H.length, Math.round(vz * 10) / 10, Math.round(top), v.cat]);
+    thLastLocal.set(v.id, now);
+  }
+}
+// raggruppa gli eventi vicini (entro ~500 m e 30 minuti) in una sola termica
+function thermalClusters(ref){
+  const ev = [...thEvents.values()].filter(e => e[0] <= ref + 30 && ref - e[0] <= TH_KEEP).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const e of ev) {
+    let c = null, bd = 0.5;
+    for (const k of out) { const d = kmDist(k.lat, k.lon, e[2], e[3]); if (d < bd && e[0] - k.tLast < 1800) { bd = d; c = k; } }
+    if (!c) { c = {lat:e[2], lon:e[3], n:0, vzSum:0, pilots:new Set(), recent:new Set(), t0:e[0], tLast:e[0], top:0, cats:new Set()}; out.push(c); }
+    const w = c.n; c.lat = (c.lat * w + e[2]) / (w + 1); c.lon = (c.lon * w + e[3]) / (w + 1);   // il centro segue la deriva
+    c.n++; c.vzSum += e[4]; c.pilots.add(e[1]); c.tLast = Math.max(c.tLast, e[0]); c.top = Math.max(c.top, e[5] || 0); c.cats.add(e[6]);
+    if (ref - e[0] < 900) c.recent.add(e[1]);
+  }
+  return out;
+}
+const thColor = vz => vz < 1.5 ? '#f2b705' : vz < 3 ? '#ef7d00' : '#d9480f';
+function drawThermals(){
+  thermLayer.clearLayers();
+  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
+  if (!ref) return;
+  const z = map.getZoom();
+  for (const c of thermalClusters(ref)) {
+    const vz = c.vzSum / c.n, age = ref - c.tLast, col = thColor(vz);
+    const op = age < 600 ? 1 : Math.max(.3, 1 - (age - 600) / (TH_KEEP - 600) * .7);
+    const r = Math.round(Math.min(34, (z <= 9 ? 7 : z <= 10 ? 10 : 14) + vz * (z <= 9 ? 2 : 5) + Math.min(6, c.pilots.size)));
+    const dash = age < 600 ? '' : 'stroke-dasharray="5 4"', isSel = thSel && kmDist(thSel.c.lat, thSel.c.lon, c.lat, c.lon) < 0.3;
+    const html = `<div class="th" style="opacity:${op.toFixed(2)}"><svg width="${2 * r}" height="${2 * r}" style="left:${-r}px;top:${-r}px">` +
+      `<circle cx="${r}" cy="${r}" r="${r - 1.5}" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2" ${dash}/>` +
+      (isSel ? `<circle cx="${r}" cy="${r}" r="${r + 4}" fill="none" stroke="#0a3a8c" stroke-width="2"/>` : '') +
+      `<path d="M${r} ${r + 6}V${r - 6}M${r - 4.5} ${r - 1.5}L${r} ${r - 7}L${r + 4.5} ${r - 1.5}" stroke="${col}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+      (z >= 10 ? `<span class="tl" style="left:${r + 3}px;top:-10px;border-color:${col}">+${vz.toFixed(1)} m/s · ${ago(age * 1000)}</span>` : '') + '</div>';
+    const mk = L.marker([c.lat, c.lon], {pane:'thermals', icon:L.divIcon({html, className:'', iconSize:[0, 0]}), keyboard:false});
+    mk.on('click', ev => { L.DomEvent.stopPropagation(ev); showThermal(c); });
+    mk.addTo(thermLayer);
+  }
+  if (thSel) { const c = thermalClusters(ref).find(k => kmDist(k.lat, k.lon, thSel.c.lat, thSel.c.lon) < 0.3); if (c) { thSel.c = c; fillThermalCard(c); } }
+}
+function fillThermalCard(c){
+  const ref = mode === 'live' ? Date.now() / 1000 : replayT, vz = c.vzSum / c.n, col = thColor(vz);
+  $('tico').innerHTML = `<svg viewBox="0 0 32 32" style="width:26px;height:26px"><circle cx="16" cy="16" r="14" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2"/><path d="M16 23V9M11 14L16 8L21 14" stroke="${col}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const who = [...c.cats].map(k => ({glider:'alianti', para:'parapendii', hang:'deltaplani'})[k]).join(', ');
+  $('tsub').textContent = `trovata alle ${hhmm(c.t0)} · ${who}`;
+  const recent = c.recent.size;
+  $('tstats').innerHTML = `<div><b class="up">+${vz.toFixed(1)}</b><span>Salita m/s</span></div>` +
+    `<div><b>${fmtAlt(c.top)}</b><span>Quota max</span></div>` +
+    `<div><b>${c.pilots.size}</b><span>${c.pilots.size === 1 ? 'Pilota' : 'Piloti'}${recent ? ' (' + recent + ' ora)' : ''}</span></div>` +
+    `<div><b>${ago((ref - c.tLast) * 1000)}</b><span>Ultimo passaggio</span></div>`;
+}
+function showThermal(c){
+  if (sel) { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } }
+  thSel = {c}; $('tcard').hidden = false; fillThermalCard(c); drawThermals();
+}
+$('tclose').addEventListener('click', () => { thSel = null; $('tcard').hidden = true; drawThermals(); });
+setInterval(() => { detectLocal(); if (!document.hidden) drawThermals(); }, 5000);
+setInterval(() => { if (mode === 'live' && !document.hidden) loadThermals(true); }, 120000);
+map.on('zoomend', drawThermals);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.0</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.1</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
