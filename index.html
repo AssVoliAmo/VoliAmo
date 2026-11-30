@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
-#mapsel{position:fixed;z-index:1003;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:10px;background:var(--panel);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:repeat(3,92px);gap:8px}
+#mapsel{position:fixed;z-index:1003;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:10px;background:var(--panel);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:repeat(2,92px);gap:8px}
 #mapsel[hidden]{display:none}
 #mapsel h4{grid-column:1/-1;margin:0 2px;font:600 12px Barlow;letter-spacing:.6px;text-transform:uppercase;color:var(--mute)}
 #mapsel button{border:2px solid transparent;border-radius:10px;padding:0;background:none;cursor:pointer;color:var(--ink);font:600 12.5px Barlow;text-align:center}
@@ -196,7 +196,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -208,7 +208,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
       <button class="btn" id="locate" type="button">Centra su di me</button>
       <button class="btn primary" id="save" type="button">Salva</button>
     </div>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap, OpenTopoMap, swisstopo, Esri. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap, Esri. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -263,9 +263,6 @@ map.attributionControl.setPrefix(false).setPosition('bottomright');
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
 const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
-  rilievo:{n:'Rilievo', url:ESRI('World_Terrain_Base'), o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri', over:ESRI('Reference/World_Reference_Overlay')},
-  ch:{n:'Carta CH', url:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', o:{maxZoom:19, maxNativeZoom:18}, att:'© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>'},
-  topo:{n:'Topografica', url:'https://tile.opentopomap.org/{z}/{x}/{y}.png', o:{maxZoom:19, maxNativeZoom:17}, att:'© OpenStreetMap, SRTM · stile © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a>'},
   sat:{n:'Satellite', url:ESRI('World_Imagery'), o:{maxZoom:19, maxNativeZoom:18}, att:'Immagini © Esri, Maxar, Earthstar', dark:true, over:ESRI('Reference/World_Boundaries_and_Places')},
 };
 if (!BASES[S.map]) S.map = 'osm';
