@@ -21,8 +21,19 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
 #map{position:fixed;inset:0;background:#fff}
 .top{position:fixed;z-index:1000;top:max(10px,env(safe-area-inset-top));left:10px;right:62px;display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden}
-.brand{background:var(--panel);border-radius:10px;padding:7px 11px;box-shadow:0 2px 10px rgba(0,0,0,.18);font:700 19px/1 "Barlow Condensed";letter-spacing:.3px;white-space:nowrap;flex:none}
-.brand b{color:var(--red)}
+.brand{display:flex;align-items:center;gap:7px;border:0;cursor:pointer;color:var(--ink);background:var(--panel);border-radius:999px;padding:4px 12px 4px 4px;box-shadow:0 2px 10px rgba(0,0,0,.18);white-space:nowrap;flex:none;height:38px}
+.brand img{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#fff}
+.brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
+.brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
+.brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
+#mapsel{position:fixed;z-index:1003;top:calc(max(10px,env(safe-area-inset-top)) + 46px);left:10px;background:var(--panel);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px;display:grid;grid-template-columns:repeat(3,92px);gap:8px}
+#mapsel[hidden]{display:none}
+#mapsel h4{grid-column:1/-1;margin:0 2px;font:600 12px Barlow;letter-spacing:.6px;text-transform:uppercase;color:var(--mute)}
+#mapsel button{border:2px solid transparent;border-radius:10px;padding:0;background:none;cursor:pointer;color:var(--ink);font:600 12.5px Barlow;text-align:center}
+#mapsel button img{display:block;width:88px;height:64px;object-fit:cover;border-radius:8px;background:var(--line)}
+#mapsel button span{display:block;padding:3px 0 2px}
+#mapsel button.on{border-color:var(--red)}
+body.dark-map .ac .lb{color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
 .pill{background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
 .dot{width:9px;height:9px;border-radius:50%;background:#adb5bd}.dot.ok{background:#2f9e44}.dot.err{background:var(--red)}.dot.wait{background:#f59f00}
 .tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -133,7 +144,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 #setp .sub{color:var(--mute);margin:6px 0}
 @media (max-width:600px){
   #bfig{height:90px}
-  .brand{font-size:17px;padding:7px 9px}
+  .brand .wm{font-size:16px}
   .pill{padding:6px 8px;font-size:12.5px}
 }
 @media (max-width:360px){ .pill .lbl{display:none} .tl{min-width:64px} }
@@ -143,10 +154,12 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <div class="brand">Voli<b>Amo</b></div>
+  <button class="brand" id="brand" type="button" aria-label="VoliAmo: scegli la carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span><span class="chev">▾</span></button>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span><span class="lbl">OGN</span> <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S"><span class="dot" id="st-adsb"></span><span class="lbl">ADS-B</span> <span id="n-adsb">–</span></div>
 </div>
+
+<div id="mapsel" hidden role="menu" aria-label="Carta di sfondo"><h4>Carta</h4></div>
 
 <div id="dock">
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
@@ -183,7 +196,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -191,13 +204,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <select id="every"><option value="1">1 s</option><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
     <h3>Unità quota</h3>
     <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
-    <label class="row"><input type="checkbox" id="trails" checked> Scie di alianti, parapendii e deltaplani (ultimi 10 minuti)</label>
-    <label class="row"><input type="checkbox" id="labels" checked> Scritte accanto ai velivoli (vicino: modello, sigla e quota · medio: quota · lontano: solo simboli)</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn" id="locate" type="button">Centra su di me</button>
       <button class="btn primary" id="save" type="button">Salva</button>
     </div>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carta © OpenStreetMap. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap, OpenTopoMap, swisstopo, Esri. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -239,7 +250,7 @@ const S = Object.assign({proxy:DEFAULT_PROXY, every:3, unit:'m', trails:true, la
   fade:0.55, view:[46.75,8.3,8]}, (()=>{try{return JSON.parse(store?.getItem('vv')||'{}')}catch(e){return {}}})());
 if ((S.ver||1) < 3) { S.altmax = 13000; S.hideground = true; S.ver = 3; }
 S.proxy = DEFAULT_PROXY; // sempre il tuo worker
-S.lowonly = false; S.show = Object.fromEntries(Object.keys(TYPES).map(k => [k, true])); // sempre tutti gli utenti dello spazio aereo
+S.lowonly = false; S.trails = true; S.labels = true; // scie e scritte sempre attive S.show = Object.fromEntries(Object.keys(TYPES).map(k => [k, true])); // sempre tutti gli utenti dello spazio aereo
 const save = () => { try { store?.setItem('vv', JSON.stringify(S)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -248,8 +259,36 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 /* ---------- mappa ---------- */
 const map = L.map('map', {zoomControl:false, attributionControl:true}).setView([S.view[0], S.view[1]], S.view[2]);
 map.attributionControl.setPrefix(false).setPosition('bottomright');
-const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19,
-  attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>', opacity:1}).addTo(map);
+/* carte di sfondo: si cambiano toccando VoliAmo in alto a sinistra */
+const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+const BASES = {
+  osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
+  rilievo:{n:'Rilievo', url:ESRI('World_Terrain_Base'), o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri', over:ESRI('Reference/World_Reference_Overlay')},
+  ch:{n:'Carta CH', url:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', o:{maxZoom:19, maxNativeZoom:18}, att:'© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a>'},
+  topo:{n:'Topografica', url:'https://tile.opentopomap.org/{z}/{x}/{y}.png', o:{maxZoom:19, maxNativeZoom:17}, att:'© OpenStreetMap, SRTM · stile © <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a>'},
+  sat:{n:'Satellite', url:ESRI('World_Imagery'), o:{maxZoom:19, maxNativeZoom:18}, att:'Immagini © Esri, Maxar, Earthstar', dark:true, over:ESRI('Reference/World_Boundaries_and_Places')},
+};
+if (!BASES[S.map]) S.map = 'osm';
+let baseLayer = null, overLayer = null;
+function setBase(k){
+  const b = BASES[k] || BASES.osm; S.map = BASES[k] ? k : 'osm';
+  if (baseLayer) map.removeLayer(baseLayer); if (overLayer) { map.removeLayer(overLayer); overLayer = null; }
+  baseLayer = L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o)).addTo(map);
+  if (b.over) overLayer = L.tileLayer(b.over, {maxZoom:19, maxNativeZoom:13, opacity:.9}).addTo(map);
+  document.body.classList.toggle('dark-map', !!b.dark);
+  document.querySelectorAll('#mapsel button').forEach(x => x.classList.toggle('on', x.dataset.k === S.map));
+}
+// anteprime: la stessa piastrella sopra il Ticino (zoom 9)
+const thumb = b => b.url.replace('{z}', 9).replace('{x}', 268).replace('{y}', 181);
+for (const [k, b] of Object.entries(BASES)) {
+  const bt = document.createElement('button'); bt.type = 'button'; bt.dataset.k = k; bt.setAttribute('role', 'menuitem');
+  bt.innerHTML = `<img src="${thumb(b)}" alt="" loading="lazy"><span>${b.n}</span>`;
+  bt.addEventListener('click', () => { setBase(k); save(); $('mapsel').hidden = true; });
+  $('mapsel').appendChild(bt);
+}
+setBase(S.map);
+$('brand').addEventListener('click', e => { e.stopPropagation(); $('mapsel').hidden = !$('mapsel').hidden; });
+document.addEventListener('click', e => { if (!$('mapsel').hidden && !$('mapsel').contains(e.target)) $('mapsel').hidden = true; });
 
 /* ---------- traffico ---------- */
 const trailLayer = L.layerGroup().addTo(map), ropeLayer = L.layerGroup().addTo(map), layer = L.layerGroup().addTo(map), ropes = [];
@@ -882,15 +921,15 @@ map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) streamClose(); else if (mode === 'live') { tick(); streamOpen(); } });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
-$('every').value = S.every; $('unit').value = S.unit; $('trails').checked = S.trails; $('labels').checked = S.labels;
+$('every').value = S.every; $('unit').value = S.unit;
 let timer = null;
 const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
 $('save').addEventListener('click', () => {
   S.proxy = DEFAULT_PROXY; S.every = +$('every').value; S.unit = $('unit').value;
-  S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
+  save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
   $('save').textContent = 'Salvato ✓'; setTimeout(() => { $('save').textContent = 'Salva'; openSet(false); }, 900);
 });
-['unit','trails','labels'].forEach(id => $(id).addEventListener('change', () => { S.unit = $('unit').value; S.trails = $('trails').checked; S.labels = $('labels').checked; save(); altLbl(); render(); }));
+$('unit').addEventListener('change', () => { S.unit = $('unit').value; save(); altLbl(); render(); });
 $('locate').addEventListener('click', () => {
   if (!navigator.geolocation) return;
   navigator.geolocation.watchPosition(p => {
@@ -903,7 +942,7 @@ const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus()
 $('gear').addEventListener('click', () => openSet(true));
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('setbg').hidden) openSet(false); $('tpick').hidden = true; $('altrow').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; $('mapsel').hidden = true; if (!$('setbg').hidden) openSet(false); $('tpick').hidden = true; $('altrow').hidden = true; });
 let mv = null;
 map.on('moveend', () => { const c = map.getCenter(); S.view = [c.lat, c.lng, map.getZoom()]; save(); clearTimeout(mv); mv = setTimeout(() => { tick(); streamOpen(); }, 600); });
 restart();
