@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0f2233">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: strumento di bordo, sobrio e leggibile al sole
    IDEA: la carta di volo a vela svizzera con il traffico vivo sopra
@@ -26,7 +26,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
-.dark-map .ac .lb{color:#fff;text-shadow:0 0 3px #000,0 0 2px #000}
+/* sul satellite: giallo chiaro su una piccola etichetta scura trasparente (niente alone sfumato) */
+.dark-map .ac .lb{color:#ffe98a;background:rgba(10,14,20,.55);padding:1px 5px;border-radius:4px;top:-10px}
+.dark-map .ac .up{color:#6dff8a}.dark-map .ac .dn{color:#ff7a7a}.dark-map .ac .ago{color:#d8dde2}
 /* sul satellite (sfondo scuro): aereo giallo, linea bianco, aliante azzurro */
 :root.dark-map{--c-power:#ffffff;--c-heli:#ffffff;--c-jet:#ffffff;--c-drone:#ffffff;--c-other:#ffffff;--c-glider:#3fb6ff;--c-hang:#2bff5a;--c-para:#2bff5a}
 .pill{background:var(--panel);border-radius:999px;padding:6px 10px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
@@ -74,7 +76,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .leaflet-overlay-pane canvas{pointer-events:none}   /* la traccia non deve rubare i tocchi alla carta */
 .ac::after{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;cursor:pointer}   /* zona da toccare più grande del disegno */
 .ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
-.ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:700 13px/1.2 "Barlow Condensed";white-space:nowrap}
+.ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:500 13.5px/1.2 "Barlow Condensed";white-space:nowrap}
 .ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
 .ac.s2 svg{left:-9px;top:-9px;width:18px;height:18px}
 .ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
@@ -157,7 +159,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .pnote{font-size:12px;color:var(--mute);margin:4px 0 6px}
 #gear{position:fixed;z-index:1002;top:max(10px,env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;padding:0}
 #gear svg{width:24px;height:24px;fill:currentColor}
-#locme{position:fixed;z-index:1002;top:calc(max(10px,env(safe-area-inset-top)) + 54px);right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;padding:0}
+#locme{position:fixed;z-index:1002;top:max(10px,env(safe-area-inset-top));right:10px;width:44px;height:44px;border-radius:50%;border:0;background:var(--panel);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;padding:0}
 #locme svg{width:24px;height:24px;fill:currentColor}
 #locme.on{background:#0a6ed1;color:#fff}
 #locme.wait svg{animation:blink 1.2s infinite}
@@ -210,6 +212,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
       <input type="range" id="trange" min="-10800" max="0" step="1" value="0" aria-label="Tempo: trascina a sinistra per tornare indietro, tutto a destra è il live">
       <button class="tl live" id="tlabel" type="button" aria-label="Scegli giorno e ora">LIVE</button>
+      <button class="play" id="bevery" type="button" aria-label="Aggiornamento ogni" title="Aggiornamento dei dati: tocca per cambiare">1 s</button>
       <button class="play" id="baltb" type="button" aria-label="Filtro di quota">⇕</button>
     </div>
   </section>
@@ -217,20 +220,12 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <div id="tcas" hidden role="alert" aria-live="assertive"></div>
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
-<button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <h3>Aggiornamento ogni</h3>
-    <select id="every"><option value="1">1 s</option><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option><option value="20">20 s</option><option value="60">60 s</option></select>
-    <h3>Unità quota</h3>
-    <select id="unit"><option value="m">metri</option><option value="ft">piedi</option></select>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn primary" id="save" type="button">Salva</button>
-    </div>
     <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
@@ -1035,15 +1030,16 @@ map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) streamClose(); else if (mode === 'live') { tick(); streamOpen(); } });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
-$('every').value = S.every; $('unit').value = S.unit;
+// aggiornamento dei dati: 1 s di base; il bottone in basso cambia 1 → 2 → 3 → 5 → 10 s
+const EVERY = [1, 2, 3, 5, 10];
+if (!S.every6) { S.every = 1; S.every6 = true; }   // dalla v6.0 si parte da 1 secondo
+if (!EVERY.includes(S.every)) S.every = 1;
+S.unit = 'm';
 let timer = null;
 const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
-$('save').addEventListener('click', () => {
-  S.proxy = DEFAULT_PROXY; S.every = +$('every').value; S.unit = $('unit').value;
-  save(); altLbl(); restart(); if (!ddb.size) loadDDB(); checkHistory();
-  $('save').textContent = 'Salvato ✓'; setTimeout(() => { $('save').textContent = 'Salva'; openSet(false); }, 900);
-});
-$('unit').addEventListener('change', () => { S.unit = $('unit').value; save(); altLbl(); render(); });
+const everyLbl = () => { $('bevery').textContent = S.every + ' s'; };
+everyLbl();
+$('bevery').addEventListener('click', () => { S.every = EVERY[(EVERY.indexOf(S.every) + 1) % EVERY.length]; everyLbl(); save(); restart(); });
 /* ---------- Localizzami: la carta ti segue; se la sposti torna da te dopo 10 secondi ---------- */
 let follow = false, watchId = null, meAcc = null, lastUser = 0, wakeLock = null;
 const BACK_MS = 10000;
@@ -1178,7 +1174,9 @@ function beep(urgent){
 }
 setInterval(() => { if (follow) checkTraffic(); }, 1000);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
-$('gear').addEventListener('click', () => openSet(true));
+// "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info</a>');
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('setbg').hidden) openSet(false); $('tpick').hidden = true; $('altrow').hidden = true; });
