@@ -34,6 +34,12 @@ h3{font:600 13px Barlow;color:var(--mute);margin:16px 0 6px}
 label.row{display:flex;align-items:center;gap:10px;padding:7px 0;min-height:40px;cursor:pointer}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 input[type=range]{width:100%;accent-color:var(--red)}
+/* linea sottile, come GlideTracker */
+.brow input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+.brow input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--line),var(--mute))}
+.brow input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--line),var(--mute))}
+.brow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.brow input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 input[type=text],select{width:100%;font:16px Barlow;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .sw{width:14px;height:14px;border-radius:3px;flex:none}
 .btn{font:600 15px Barlow;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
@@ -66,7 +72,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
 .me{width:16px;height:16px;border-radius:50%;background:#0a6ed1;border:3px solid #fff;box-shadow:0 0 0 2px #0a6ed1}
 #toggle{display:none}
-#dock{position:fixed;z-index:1001;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(640px,calc(100% - 20px));
+#dock{position:fixed;z-index:1001;left:0;right:0;bottom:0;width:100%;padding-bottom:env(safe-area-inset-bottom);border-radius:14px 14px 0 0 !important;
   background:var(--panel);border-radius:14px;box-shadow:0 2px 14px rgba(0,0,0,.22);display:flex;flex-direction:column}
 .leaflet-bottom{bottom:var(--dockh,0px)}
 #baro{padding:8px 12px 0}
@@ -75,11 +81,13 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .bh b{font:700 17px/1.1 "Barlow Condensed"}
 .bh .sub{color:var(--mute);font-size:13px}
 .bh .x,.ihead .x{margin-left:auto;border:0;background:none;color:var(--ink);font-size:20px;min-width:36px;min-height:36px;cursor:pointer}
-#bfig{position:relative;height:110px;margin-bottom:4px;touch-action:none;cursor:crosshair}
+#bfig{position:relative;height:96px;margin-bottom:2px;touch-action:none;cursor:crosshair}
 #bfig svg{position:absolute;inset:0;width:100%;height:100%}
 #btip{position:absolute;right:8px;top:2px;font:600 12.5px Barlow;color:var(--mute);pointer-events:none;text-align:right}
 #btip b{color:var(--ink);font:700 14px "Barlow Condensed"}
-.ihead{display:flex;align-items:center;gap:10px;min-height:40px}
+.ihead{display:flex;align-items:center;gap:10px;min-height:40px;flex-wrap:wrap}
+.ihead .stats{flex:1 1 300px;max-width:460px;margin:0 0 0 12px}
+@media (max-width:700px){.ihead .stats{flex-basis:100%;max-width:none;margin:2px 0 0;order:9}}
 .ihead .ico{width:26px;height:26px;flex:none;position:relative}
 .ihead .ico svg{width:26px;height:26px}
 .ihead .nm{display:flex;flex-direction:column;line-height:1.1;min-width:0}
@@ -124,7 +132,6 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 #setp{background:var(--panel);width:min(380px,100%);height:100%;overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 18px 24px;box-shadow:-4px 0 20px rgba(0,0,0,.2)}
 #setp .sub{color:var(--mute);margin:6px 0}
 @media (max-width:600px){
-  #dock{left:0;right:0;transform:none;width:100%;bottom:0;border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   #bfig{height:90px}
   .brand{font-size:17px;padding:7px 9px}
   .pill{padding:6px 8px;font-size:12.5px}
@@ -143,8 +150,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <div id="dock">
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
-    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
-    <div class="stats" id="bstats"></div>
+    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
     <div id="bfig"><svg id="bsvg"></svg><div id="btip"></div></div>
     <span id="bsub" hidden></span>
   </section>
@@ -177,7 +183,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -365,7 +371,7 @@ function parseADSB(d){
       : /^A[2-6]$/.test(catCode) ? 'jet' : (catCode === 'B2' || catCode === 'B3') ? 'other' : catCode === 'B4' ? 'power' : bySpeed(gsK, altM);
     const cat = fixCat(base, gsK, altM, tp);
     const typeOK = !(HELI_T.test(tp) && cat !== 'heli');
-    upsert({regLbl:typeOK && a.r && !isHex(a.r) ? a.r : '', cn:'', model:typeOK ? a.t || '' : '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
+    upsert({call:(a.flight || '').trim(), regLbl:typeOK && a.r && !isHex(a.r) ? a.r : '', cn:'', model:typeOK ? a.t || '' : '', id:'a' + a.hex, hex:String(a.hex||'').toUpperCase(), ground:a.alt_baro === 'ground' || (a.gs||0) < 30, src:'ADS-B', lat:a.lat, lon:a.lon, name:(a.flight || '').trim() || a.r || a.hex, reg:a.r || '',
       alt:ft * 0.3048, trk:a.track || 0, spd:(a.gs || 0) * 1.852, vz:typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : NaN,
       age:a.seen_pos ?? a.seen ?? 0, cat, type:a.t || ''});
     n++;
@@ -517,7 +523,7 @@ function render(){
     const rot = ['para','heli','drone','other'].includes(cat) ? 0 : v.trk;
     const html = `<div class="ac ${sz}${lost ? ' lost' : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color)}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
-        : `<span class="lb">${v.model || v.cn ? esc([v.model, v.cn].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
+        : `<span class="lb">${v.model || v.cn || v.call ? esc([v.model, v.cn || v.call].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
     const [lat, lon] = predict(v, NOW);
     seen.add(v.id);
     let m = marks.get(v.id);
@@ -551,7 +557,7 @@ function selInfo(){
   const cat = v.towing ? 'tow' : v.cat, color = css(TYPES[cat].c), lost = isLost(v, NOW);
   $('bico').innerHTML = svgFor(cat, color);
   $('bico').firstChild.style.transform = ['para','heli','drone','other'].includes(cat) ? '' : `rotate(${v.trk || 0}deg)`;
-  const name = [v.model, v.cn].filter(Boolean).join(' ') || v.regLbl || (v.name && !isHex(v.name) ? v.name : '') || 'Sconosciuto';
+  const name = [v.model, v.cn || v.call].filter(Boolean).join(' ') || v.regLbl || (v.name && !isHex(v.name) ? v.name : '') || 'Sconosciuto';
   $('bname').textContent = name;
   $('breg').textContent = [name === v.regLbl ? '' : v.regLbl, v.src].filter(Boolean).join(' · ');
   const tag = $('btag');
@@ -578,7 +584,7 @@ async function select(v){
   let pts = [];
   if (proxyBase() && histOK) {
     const q = (v.hex ? `hex=${encodeURIComponent(v.hex)}` : `id=${encodeURIComponent(v.id)}`) + `&src=${v.src === 'ADS-B' ? 'a' : 'o'}`;
-    try { pts = (await getJSONorText(`${proxyBase()}/track?${q}&id=${encodeURIComponent(v.id)}&h=12`, false, 15000)).pts || []; } catch (e) {}
+    try { pts = (await getJSONorText(`${proxyBase()}/track?${q}&id=${encodeURIComponent(v.id)}&h=12${mode === 'replay' ? '&t=' + Math.round(replayT + 60) : ''}`, false, 15000)).pts || []; } catch (e) {}
   }
   if (!sel || sel.id !== v.id) return;
   sel.hist = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2]));
@@ -594,7 +600,7 @@ function selRefresh(){
   pts.sort((a, b) => a[0] - b[0]);
   const ref = mode === 'live' ? Date.now() / 1000 : replayT;
   const out = [];
-  for (const p of pts) if (p[0] <= ref + 60 && (!out.length || p[0] - out[out.length-1][0] >= 5)) out.push(p);
+  for (const p of pts) if (p[0] <= ref + 60 && (!out.length || p[0] - out[out.length-1][0] >= 2)) out.push(p);
   // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti o dopo un salto impossibile
   // (stesso codice usato da un altro velivolo): velocità o salita fuori dalla portata di quel tipo
   const vmax = {para:130, hang:150, glider:380, heli:420, drone:250, power:650}[v.cat] || 1300;
@@ -615,11 +621,33 @@ function selRefresh(){
   if (!sel.cur) $('btip').textContent = n > 1 ? '' : 'la traccia si allunga a ogni nuova posizione';
   drawSel();
 }
+// colore della traccia secondo la quota: giallo in basso, verde, poi blu mare e blu notte in alto
+const ALT_STOPS = [[0,[245,196,0]], [700,[156,204,40]], [1400,[47,174,90]], [2100,[0,150,160]], [2900,[11,94,168]], [4000,[10,47,110]], [7000,[20,22,70]]];
+function altColor(a){
+  a = Math.max(0, a || 0);
+  for (let i = 1; i < ALT_STOPS.length; i++) if (a <= ALT_STOPS[i][0]) {
+    const [a0, c0] = ALT_STOPS[i-1], [a1, c1] = ALT_STOPS[i], k = (a - a0) / (a1 - a0);
+    return 'rgb(' + c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(',') + ')';
+  }
+  return 'rgb(' + ALT_STOPS[ALT_STOPS.length-1][1].join(',') + ')';
+}
+const trackRenderer = L.canvas({padding:0.3});
 function drawSel(){
   selLayer.clearLayers();
   if (!sel) { $('baro').hidden = true; return; }
-  const color = css(TYPES[sel.v.cat].c);
-  if (sel.pts.length > 1) selLayer.addLayer(L.polyline(sel.pts.map(p => [p[1], p[2]]), {color, weight:3.5, opacity:.9, interactive:false}));
+  const P = sel.pts;
+  if (P.length > 1) {
+    // contorno sottile scuro, poi tratti colorati per quota (tratti con lo stesso colore uniti in una linea)
+    const ll = P.map(p => [p[1], p[2]]);
+    selLayer.addLayer(L.polyline(ll, {renderer:trackRenderer, color:'#0b1a2a', weight:5, opacity:.25, interactive:false}));
+    let seg = [ll[0]], col = altColor(P[0][3]);
+    for (let i = 1; i < P.length; i++) {
+      const c = altColor((P[i-1][3] + P[i][3]) / 2);
+      if (c !== col && seg.length > 1) { selLayer.addLayer(L.polyline(seg, {renderer:trackRenderer, color:col, weight:3, opacity:1, interactive:false})); seg = [ll[i-1]]; }
+      col = c; seg.push(ll[i]);
+    }
+    if (seg.length > 1) selLayer.addLayer(L.polyline(seg, {renderer:trackRenderer, color:col, weight:3, opacity:1, interactive:false}));
+  }
   drawBaro();
 }
 function drawBaro(){
@@ -629,11 +657,21 @@ function drawBaro(){
   const top = Math.ceil((aMax + 200) / 500) * 500, L0 = 44, R0 = 8, T0 = 6, B0 = 18;
   const x = t => L0 + (t - t0) / Math.max(1, t1 - t0) * (W - L0 - R0), y = a => T0 + (1 - (a - aMin) / (top - aMin)) * (H - T0 - B0);
   const color = css(TYPES[sel.v.cat].c);
+  // sfumatura verticale con gli stessi colori della traccia
+  const gstops = ALT_STOPS.filter(s => s[0] <= top).concat([[top]]).map(s => `<stop offset="${((y(s[0]) - y(top)) / Math.max(1, y(aMin) - y(top))).toFixed(3)}" stop-color="${altColor(s[0])}"/>`).reverse().join('');
+  const nowT = mode === 'live' ? Date.now() / 1000 : replayT;
+  // ore lungo l'asse, come GlideTracker
+  const span = t1 - t0, stepT = [60, 300, 600, 900, 1800, 3600, 7200, 10800].find(st => span / st <= Math.max(2, (W - L0) / 90)) || 21600;
+  let ticks = '';
+  for (let t = Math.ceil(t0 / stepT) * stepT; t <= t1; t += stepT) if (x(t) - L0 > 30 && W - R0 - x(t) > 30)
+    ticks += `<line x1="${x(t)}" x2="${x(t)}" y1="${T0}" y2="${H - B0}" stroke="currentColor" stroke-opacity=".08"/><text x="${x(t)}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="currentColor" fill-opacity=".55">${hhmm(t)}</text>`;
   const line = P.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[3] || 0).toFixed(1)}`).join('');
   const grid = [top, Math.round(top / 2)].map(a => `<line x1="${L0}" x2="${W - R0}" y1="${y(a)}" y2="${y(a)}" stroke="currentColor" stroke-opacity=".15"/>` +
     `<text x="${L0 - 6}" y="${y(a) + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${fmtAlt(a)}</text>`).join('');
-  svg.innerHTML = grid + `<path d="${line}L${x(t1)},${y(aMin)}L${x(t0)},${y(aMin)}Z" fill="${color}" fill-opacity=".14"/>` +
-    `<path d="${line}" fill="none" stroke="${color}" stroke-width="2"/>` +
+  svg.innerHTML = `<defs><linearGradient id="bgr" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(top)}" y2="${y(aMin)}">${gstops}</linearGradient></defs>` +
+    grid + ticks + `<path d="${line}L${x(t1)},${y(aMin)}L${x(t0)},${y(aMin)}Z" fill="url(#bgr)" fill-opacity=".13"/>` +
+    `<path d="${line}" fill="none" stroke="url(#bgr)" stroke-width="1.6" stroke-linejoin="round"/>` +
+    (nowT >= t0 && nowT <= t1 + 90 ? `<line x1="${x(Math.min(nowT, t1))}" x2="${x(Math.min(nowT, t1))}" y1="${T0}" y2="${H - B0}" stroke="${css('--red')}" stroke-width="1.2"/>` : '') +
     `<text x="${L0}" y="${H - 4}" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t0)}</text>` +
     `<text x="${W - R0}" y="${H - 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t1)}</text>` +
     `<g id="bcur" style="display:none"><line id="bcl" y1="${T0}" y2="${H - B0}" stroke="currentColor" stroke-width="1"/><circle id="bcc" r="4" fill="${color}"/></g>`;
@@ -663,13 +701,13 @@ new ResizeObserver(() => { if (sel) drawBaro(); }).observe($('bfig'));
 /* ---------- macchina del tempo: fino a 24 ore indietro ---------- */
 let histOK = false, playTimer = null, histTimer = null;
 function fromRec(r, t){
-  const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg] = r;
+  const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg, call] = r;
   let info = null;
   if (s === 'o') { info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
   const ok = !info || info.identified;
   return {id, hex, src:s === 'o' ? 'OGN' : 'ADS-B', lat, lon, alt, trk, spd, vz, cat:fixCat(TYPES[cat] ? cat : 'other', spd, alt, s === 'a' ? String(m || '').toUpperCase() : ''),
     model:s === 'o' ? (info?.model || '') : (m || ''), cn:ok ? (info?.cn || '') : '', regLbl:ok ? (s === 'o' ? info?.reg || '' : reg || '') : '',
-    ground:false, seenAt:t * 1000, hist:[]};
+    call:s === 'a' ? String(call || '').trim() : '', ground:false, seenAt:t * 1000, hist:[]};
 }
 /* La linea del tempo è una "finestra" di 3 ore: tutta a destra = LIVE.
    Rilasciandola su un bordo la finestra scorre di 1 ora e mezza; toccando l'ora si sceglie giorno e ora esatti. */
@@ -732,6 +770,13 @@ async function loadAt(sec){
         let p = null; for (const q of pts) { if (d.m0 + q[0] <= sec) p = q; else break; }
         if (!p) p = pts[0];
         const v = fromRec(['o' + hex, hex, 'o', p[1], p[2], p[3], p[4], p[5], p[6], OGN_T[p[7]] || bySpeed(p[5], p[3]), '', ''], d.m0 + p[0]);
+        if (v) byKey.set(hex, v);
+      }
+      for (const [hex, pts, meta] of (d.trka || [])) {         // ADS-B ogni 4 secondi
+        let p = null; for (const q of pts) { if (d.m0 + q[0] <= sec) p = q; else break; }
+        if (!p) p = pts[0];
+        const [c, m, reg, call] = meta || [];
+        const v = fromRec(['a' + hex.toLowerCase(), hex, 'a', p[1], p[2], p[3], p[4], p[5], p[6], c || bySpeed(p[5], p[3]), m || '', reg || '', call || ''], d.m0 + p[0]);
         if (v) byKey.set(hex, v);
       }
       list = [...byKey.values()];
