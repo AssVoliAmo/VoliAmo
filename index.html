@@ -225,7 +225,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -612,20 +612,28 @@ function render(){
   const pos = new Map();
   for (const v of ordered) pos.set(v, predict(v, NOW));
   for (const v of ordered) {
-    const [la, lo] = pos.get(v), gx = Math.round(la / 0.006), gy = Math.round(lo / 0.008);
+    const [la, lo] = pos.get(v), gx = Math.round(la / 0.03), gy = Math.round(lo / 0.04);   // celle di ~3 km
     let dup = null;
     for (let i = -1; i <= 1 && !dup; i++) for (let j = -1; j <= 1 && !dup; j++)
       for (const o of grid.get((gx + i) + ':' + (gy + j)) || []) {
-        if (!sameKind(o, v) || Math.abs(o.seenAt - v.seenAt) > 60000) continue;
+        const age = Math.abs(o.seenAt - v.seenAt) / 1000;                            // uno dei due dati può essere più vecchio (es. all'apertura)
+        if (!sameKind(o, v) || age > 180) continue;
         const [la2, lo2] = pos.get(o), d = kmDist(la, lo, la2, lo2) * 1000;
         const sp = Math.max(o.spd || 0, v.spd || 0);
-        const dMax = Math.max(250, sp / 3.6 * 4);                                   // 250 m o 4 secondi di volo
+        const dMax = Math.max(250, sp / 3.6 * 4) + sp / 3.6 * age * 1.1;   // + la strada fatta nel tempo di differenza
         const zMax = o.src !== v.src ? 200 : 100;                                    // tra OGN (GPS) e ADS-B (barometrica) la quota può differire
         const dTrk = Math.abs((((o.trk || 0) - (v.trk || 0)) % 360 + 540) % 360 - 180);
         const sameMove = sp < 40 || (Math.abs((o.spd || 0) - (v.spd || 0)) < Math.max(40, sp * .3) && dTrk < 40);
         if (d < dMax && Math.abs(altOf(o) - altOf(v)) < zMax && sameMove) { dup = o; break; }
       }
     if (dup) {   // il doppione passa le sue informazioni a quello che resta
+      if (v.seenAt > dup.seenAt + 10000 && (!marks.has(dup.id) || v.seenAt > dup.seenAt + 30000)) {
+        // il nuovo è molto più fresco: si tiene la sua posizione, con le informazioni del vecchio
+        for (const f of ['model', 'cn', 'call', 'regLbl']) if (!v[f] && dup[f]) v[f] = dup[f];
+        keep.delete(dup); keep.add(v);
+        for (const arr of grid.values()) { const i = arr.indexOf(dup); if (i >= 0) arr[i] = v; }
+        continue;
+      }
       if (!dup.model && v.model) dup.model = v.model;
       if (!dup.call && v.call) dup.call = v.call;
       if (!dup.regLbl && v.regLbl) dup.regLbl = v.regLbl;
@@ -1273,7 +1281,7 @@ function beep(urgent){
 setInterval(() => { if (follow) checkTraffic(); }, 1000);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v6.9</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.0</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
