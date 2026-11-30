@@ -225,7 +225,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -1273,7 +1273,7 @@ function beep(urgent){
 setInterval(() => { if (follow) checkTraffic(); }, 1000);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info</a>');
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v6.9</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
