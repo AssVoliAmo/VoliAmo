@@ -129,7 +129,6 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .photo img{height:58px;width:auto;max-width:130px;border-radius:6px;object-fit:cover;display:block;background:var(--line)}
 .photo span{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 .ihead .photo{margin-left:auto}
-.ihead .hide{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;font:600 12px Barlow;padding:4px 10px;cursor:pointer}
 .ihead .photo:not([hidden])+.x{margin-left:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 0 2px}
 .stats div{display:flex;flex-direction:column;align-items:flex-start;padding:2px 0}
@@ -152,6 +151,12 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .brow .lab{font:600 13px Barlow;color:var(--mute);white-space:nowrap}
 .brow .val{font:700 16px "Barlow Condensed";white-space:nowrap;min-width:56px;text-align:right}
 .play{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;min-width:38px;height:36px;padding:0 8px;cursor:pointer;font:600 14px Barlow}
+/* rotella del tempo (solo telefono): si trascina orizzontalmente per spostarsi di pochi secondi o minuti */
+#wheel{display:none;position:relative;height:30px;margin:2px 4px 0;border-radius:8px;border:1px solid var(--line);cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none;
+  background:linear-gradient(90deg,var(--panel),transparent 22%,transparent 78%,var(--panel)),repeating-linear-gradient(90deg,transparent 0 9px,var(--mute) 9px 10px);opacity:.9}
+#wheel span{position:absolute;top:7px;font:600 11px Barlow;color:var(--mute);background:var(--panel);padding:0 4px;border-radius:4px;pointer-events:none}
+#wheel-l{left:6px}#wheel-r{right:6px}
+@media (max-width:700px){ #wheel{display:block} }
 .tl{flex:none;min-width:74px;height:36px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px "Barlow Condensed";padding:0 9px;cursor:pointer;white-space:nowrap}
 .tl.live{background:var(--red);border-color:var(--red);color:#fff;letter-spacing:.5px}
 .tl.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:5px;vertical-align:1px;animation:blink 1.6s infinite}
@@ -199,7 +204,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <div class="ihead"><div class="ico" id="tico"></div><div class="nm"><b>Termica</b><span id="tsub"></span></div><div class="stats" id="tstats"></div><button class="x" id="tclose" type="button" aria-label="Chiudi">×</button></div>
   </section>
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
-    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="hide" id="bhide" type="button" title="Non mostrare più questo oggetto (es. antenna o tracker fisso)">Nascondi</button><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
     <div id="btip"></div><div id="bfig"><svg id="bsvg"></svg></div>
     <span id="bsub" hidden></span>
   </section>
@@ -219,10 +224,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <span class="val" id="altmax-v">tutte</span>
   </section>
   <section id="box" aria-label="Tempo">
+    <div id="wheel" aria-label="Rotella del tempo: trascina verso sinistra per tornare indietro, verso destra per andare avanti"><span id="wheel-l">◂ indietro</span><span id="wheel-r">avanti ▸</span></div>
     <div class="brow" id="timebar">
       <button class="play" id="bplay" type="button" aria-label="Riproduci">▶︎</button>
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
-      <input type="range" id="trange" min="-10800" max="0" step="1" value="0" aria-label="Tempo: trascina a sinistra per tornare indietro, tutto a destra è il live">
+      <input type="range" id="trange" min="0" max="1000" step="1" value="1000" aria-label="Tempo: trascina a sinistra per tornare indietro (fino a 24 ore), tutto a destra è il live">
       <button class="tl live" id="tlabel" type="button" aria-label="Scegli giorno e ora">LIVE</button>
       <button class="play" id="bevery" type="button" aria-label="Aggiornamento ogni" title="Aggiornamento dei dati: tocca per cambiare">1 s</button>
       <button class="play" id="baltb" type="button" aria-label="Filtro di quota">⇕</button>
@@ -234,7 +240,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v7.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -565,8 +571,7 @@ const GEOID = 50;   // m: in Svizzera l'ellissoide WGS84 sta ~50 m sotto il live
 const KEEPLOST = ['glider','para','hang'], LOST_MS = 2 * 3600 * 1000, isLost = (v, now) => now - v.seenAt > 90 * 1000;
 const ago = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 15 ? 'adesso' : s < 90 ? s + ' s' : s < 3600 ? Math.round(s / 60) + '′' : Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0') + '′'; };
 const marks = new Map(); // id -> marcatore persistente
-const alerts = new Map();
-const hidden = new Set((() => { try { return JSON.parse(store?.getItem('vv-hidden') || '[]'); } catch (e) { return []; } })()); // id -> {lvl:1 attenzione | 2 collisione, d, dz, t}
+const alerts = new Map(); // id -> {lvl:1 attenzione | 2 collisione, d, dz, t}
 // posizione stimata in un istante: avanza lungo la rotta alla velocità al suolo (max 30 s, 12 s per vele lente)
 function predict(v, now){
   if (mode !== 'live' || v.ground || !(v.spd > 5) || now - v.seenAt > 60000) return [v.lat, v.lon];
@@ -671,7 +676,6 @@ function render(){
     if (!keep.has(v)) continue; // doppione
     if (follow && (selfIds.has(v.id) || (v.hex && selfIds.has(v.hex)))) continue; // sei tu (il tuo FLARM/tracker)
     if (S.hideground && v.ground) continue;
-    if (hidden.has(v.hex || v.id)) continue;                         // nascosto a mano (antenne, tracker fissi…)
     const gnd = onGround(v);
     if (/^unknown$/i.test(v.model || '') && v.cn === 'L2') continue;   // tracker fisso "Unknown L2" (antenna LILC2): sempre fermo, non è un velivolo
     const lost = isLost(v, NOW);
@@ -953,20 +957,6 @@ $('bfig').addEventListener('pointerdown', e => { $('bfig').setPointerCapture?.(e
     tip.style.cssText = 'position:fixed;z-index:1005;left:10px;right:64px;max-width:420px;top:calc(max(10px,env(safe-area-inset-top)) + 50px);background:var(--panel);color:var(--ink);border-radius:10px;padding:8px 10px;font:500 13px Barlow;box-shadow:0 3px 12px rgba(0,0,0,.25)'; }
   tip.textContent = t; tip.hidden = false; clearTimeout(tip._t); tip._t = setTimeout(() => tip.hidden = true, 6000);
 }));
-$('bhide').addEventListener('click', () => {
-  if (!sel) return;
-  const k = sel.v.hex || sel.v.id, name = $('bname').textContent;
-  if (!confirm(`Nascondere "${name}" dalla carta? (si può ripristinare da ⓘ Info)`)) return;
-  hidden.add(k); try { store?.setItem('vv-hidden', JSON.stringify([...hidden])); } catch (e) {}
-  closeSel(); render(); hiddenInfo();
-});
-function hiddenInfo(){
-  let el = $('hid-state');
-  if (!el) { el = document.createElement('p'); el.id = 'hid-state'; el.className = 'sub'; $('hist-state').after(el); }
-  el.innerHTML = hidden.size ? `Oggetti nascosti: ${hidden.size} · <a href="#" id="hid-reset">mostrali di nuovo</a>` : '';
-  const a = $('hid-reset'); if (a) a.onclick = e => { e.preventDefault(); hidden.clear(); try { store?.setItem('vv-hidden', '[]'); } catch (x) {} hiddenInfo(); render(); };
-}
-hiddenInfo();
 const closeSel = () => { sel = null; drawSel(); if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; } thSel = null; $('tcard').hidden = true; drawThermals(); };
 $('bclose').addEventListener('click', closeSel);
 // tocco sulla carta: se c'è un velivolo vicino al dito (entro ~32 px) lo apre, altrimenti chiude la scheda
@@ -992,12 +982,14 @@ function fromRec(r, t){
     model:s === 'o' ? (info?.model || '') : (m || ''), cn:ok ? (info?.cn || '') : '', regLbl:ok ? (s === 'o' ? info?.reg || '' : reg || '') : '',
     call:s === 'a' ? String(call || '').trim() : '', anon:!isHex(hex), ground:false, seenAt:t * 1000, hist:[]};
 }
-/* La linea del tempo è una "finestra" di 3 ore: tutta a destra = LIVE.
-   Rilasciandola su un bordo la finestra scorre di 1 ora e mezza; toccando l'ora si sceglie giorno e ora esatti. */
-const WIN = 3 * 3600;
-let winEnd = null, histFrom = null, histFromOgn = null;          // winEnd: fine della finestra (secondi unix) quando si guarda il passato
+/* Linea del tempo ESPONENZIALE: tutta a destra = LIVE; vicino al live è precisa (pochi secondi),
+   verso sinistra accelera fino a 24 ore fa. Per i giorni prima si usa la scelta di giorno e ora. */
+const SPAN = 24 * 3600, KEXP = 6, EK = Math.exp(KEXP) - 1;
+let histFrom = null, histFromOgn = null;
 const nowS = () => Math.floor(Date.now() / 1000);
-const curT = () => (winEnd ?? nowS()) + (+$('trange').value);
+const backOf = v => SPAN * (Math.exp(KEXP * (1000 - v) / 1000) - 1) / EK;                 // posizione 0..1000 → secondi indietro
+const valOf = back => 1000 - 1000 * Math.log(1 + Math.max(0, back) * EK / SPAN) / KEXP;   // secondi indietro → posizione
+const curT = () => nowS() - Math.round(backOf(+$('trange').value));
 const sameDay = (a, b) => new Date(a * 1000).toDateString() === new Date(b * 1000).toDateString();
 function fmtT(t){
   const d = new Date(t * 1000);
@@ -1008,19 +1000,15 @@ function tLabel(){
   const el = $('tlabel'), live = mode === 'live';
   el.classList.toggle('live', live);
   el.textContent = live ? 'LIVE' : fmtT(replayT || curT());
+  el.title = live ? 'Tocca per scegliere giorno e ora' : 'Tocca per tornare al LIVE';
 }
-function setWin(){                                                  // limiti dello slider dentro lo storico
-  const end = winEnd ?? nowS();
-  $('trange').min = histFrom ? Math.max(-WIN, Math.min(0, Math.floor(histFrom - end))) : -WIN;
-}
-// porta l'istante t dentro la finestra e lo carica
+function setWin(){ $('trange').min = histFrom ? Math.max(0, Math.floor(valOf(nowS() - histFrom))) : 0; }
+// porta la linea all'istante t e lo carica
 function setT(t, now){
   const n = nowS();
   if (histFrom) t = Math.max(histFrom, t);
   if (t >= n - 2) return goLive();
-  if (winEnd == null || t > winEnd || t < winEnd - WIN) winEnd = Math.min(n, t + WIN / 2);
-  setWin();
-  $('trange').value = t - winEnd;
+  $('trange').value = Math.max(0, Math.min(999, valOf(n - t)));
   if (mode === 'live') { layer.clearLayers(); marks.clear(); streamClose(); }
   mode = 'replay'; replayT = t; tLabel();
   clearTimeout(histTimer);
@@ -1028,7 +1016,7 @@ function setT(t, now){
 }
 function goLive(){
   layer.clearLayers(); marks.clear(); ropeLayer.clearLayers(); ropes.length = 0;
-  mode = 'live'; winEnd = null; replayT = 0; setWin(); $('trange').value = 0; tLabel();
+  mode = 'live'; replayT = 0; setWin(); $('trange').value = 1000; tLabel();
   clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎';
   status('ogn', 'wait'); status('adsb', 'wait');
   render(); tick(); streamOpen(); thLoadedFor = 0; drawThermals();
@@ -1079,16 +1067,25 @@ async function loadAt(sec){
 }
 $('trange').addEventListener('input', () => {
   const v = +$('trange').value;
-  if (v >= 0 && (winEnd == null || winEnd >= nowS() - 120)) return goLive();     // tutta a destra = LIVE
+  if (v >= 1000) return goLive();                                   // tutta a destra = LIVE
   setT(curT());
 });
-// rilasciata su un bordo: la finestra scorre
-$('trange').addEventListener('change', () => {
-  if (mode !== 'replay') return;
-  const v = +$('trange').value, t = curT(), n = nowS();
-  if (v >= 0 && winEnd < n - 120) { winEnd = Math.min(n, winEnd + WIN / 2); setWin(); $('trange').value = t - winEnd; }
-  else if (v <= +$('trange').min && (!histFrom || winEnd - WIN > histFrom)) { winEnd -= WIN / 2; setWin(); $('trange').value = t - winEnd; }
-});
+// rotella (verso sinistra = indietro): 1 pixel = 2 secondi; trascinando veloce si va più lontano (fino a 1 minuto per pixel)
+(() => {
+  const w = $('wheel'); let x0 = null, t0 = 0, last = 0, lastX = 0, off = 0;
+  w.addEventListener('pointerdown', e => { w.setPointerCapture?.(e.pointerId); x0 = lastX = e.clientX; last = performance.now(); t0 = mode === 'live' ? nowS() : replayT; });
+  w.addEventListener('pointermove', e => {
+    if (x0 == null) return;
+    const now = performance.now(), dx = e.clientX - lastX, v = Math.abs(dx) / Math.max(1, now - last);   // pixel al millisecondo
+    const k = v > 1.5 ? 60 : v > .6 ? 15 : 2;                        // lento = preciso, veloce = salti grandi
+    t0 += dx * k; lastX = e.clientX; last = now;                    // verso sinistra = indietro nel tempo
+    off += dx; w.style.backgroundPosition = `0 0, ${off}px 0`;     // le tacche scorrono sotto il dito
+    if (t0 >= nowS() - 2) { if (mode !== 'live') goLive(); t0 = nowS(); return; }
+    setT(Math.round(t0));
+  });
+  const end = () => { x0 = null; };
+  w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
+})();
 let speed = 10; const SPEEDS = [1, 10, 60];
 $('bspeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('bspeed').textContent = '×' + speed; });
 $('bplay').addEventListener('click', () => {
@@ -1132,7 +1129,10 @@ function openPick(on){
   if (!sameDay(t, pickDay)) { pickDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000; buildDays(); }
 }
 const syncPick = t => { const d = new Date(t * 1000); $('ttime').value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); buildDays(); };
-$('tlabel').addEventListener('click', () => { if (!histOK) return; openPick($('tpick').hidden); $('altrow').hidden = true; });
+$('tlabel').addEventListener('click', () => {
+  if (mode !== 'live') { $('tpick').hidden = true; return goLive(); }   // un tocco e si è di nuovo in diretta
+  if (!histOK) return; openPick($('tpick').hidden); $('altrow').hidden = true;
+});
 $('tgo').addEventListener('click', () => { setT(pickedT(), true); openPick(false); });
 $('tm10').addEventListener('click', () => { const t = (mode === 'live' ? nowS() : replayT) - 600; setT(t, true); syncPick(replayT || t); });
 $('tp10').addEventListener('click', () => { if (mode === 'live') return; const t = replayT + 600; setT(t, true); if (mode === 'replay') syncPick(replayT); else openPick(false); });
@@ -1156,7 +1156,7 @@ async function checkHistory(){
 }
 // la mappa sa quanto è alto il pannello in basso (per il © OpenStreetMap)
 new ResizeObserver(() => document.documentElement.style.setProperty('--dockh', ($('dock').offsetHeight + (innerWidth <= 600 ? 0 : 10)) + 'px')).observe($('dock'));
-setInterval(() => { if (mode === 'live') return; setWin(); }, 30000);
+setInterval(() => { setWin(); if (mode === 'replay') $('trange').value = Math.max(0, Math.min(999, valOf(nowS() - replayT))); }, 30000);
 
 
 /* ---------- interfaccia ---------- */
@@ -1411,7 +1411,7 @@ setInterval(() => { if (mode === 'live' && !document.hidden) loadThermals(true);
 map.on('zoomend', drawThermals);
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.3</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v7.4</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
