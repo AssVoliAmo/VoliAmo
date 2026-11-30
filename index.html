@@ -222,7 +222,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v6.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -776,7 +776,7 @@ function selRefresh(){
   drawSel();
 }
 // colore della traccia secondo la quota: giallo in basso, verde, poi blu mare e blu notte in alto
-const ALT_STOPS = [[0,[222,160,0]], [700,[110,170,0]], [1400,[0,145,60]], [2100,[0,125,145]], [2900,[0,78,170]], [4000,[12,40,120]], [7000,[25,20,80]]];   // toni pieni, leggibili anche con una linea sottile
+const ALT_STOPS = [[0,[38,140,140]], [1000,[22,112,128]], [2000,[16,84,120]], [3000,[14,58,112]], [4500,[16,36,96]], [7000,[24,22,72]]];   // verde-blu petrolio scuro → blu notte: si stacca dal verde della carta
 function altColor(a){
   a = Math.max(0, a || 0);
   for (let i = 1; i < ALT_STOPS.length; i++) if (a <= ALT_STOPS[i][0]) {
