@@ -118,6 +118,12 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .tag{flex:none;font:600 11.5px Barlow;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink)}
 .tag.tow{background:var(--c-tow);color:#fff}
 .tag.lost{background:#f1f3f5;color:#5b6773}
+.photo{flex:none;display:flex;flex-direction:column;align-items:flex-end;text-decoration:none;color:var(--mute);font:500 10.5px/1.2 Barlow;max-width:130px}
+.photo[hidden]{display:none}
+.photo img{height:58px;width:auto;max-width:130px;border-radius:6px;object-fit:cover;display:block;background:var(--line)}
+.photo span{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.ihead .photo{margin-left:auto}
+.ihead .photo+.x{margin-left:0}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 0 2px}
 .stats div{display:flex;flex-direction:column;align-items:flex-start;padding:2px 0}
 .stats div+div{border-left:1px solid var(--line);padding-left:10px}
@@ -177,7 +183,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <div id="dock">
   <section id="baro" hidden aria-label="Barogramma del volo selezionato">
-    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="ihead"><div class="ico" id="bico"></div><div class="nm"><b id="bname">–</b><span id="breg"></span></div><span class="tag" id="btag" hidden></span><div class="stats" id="bstats"></div><a class="photo" id="bphoto" hidden target="_blank" rel="noopener"><img alt=""><span></span></a><button class="x" id="bclose" type="button" aria-label="Chiudi">×</button></div>
     <div id="bfig"><svg id="bsvg"></svg><div id="btip"></div></div>
     <span id="bsub" hidden></span>
   </section>
@@ -198,7 +204,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   </section>
   <section id="box" aria-label="Tempo">
     <div class="brow" id="timebar">
-      <button class="play" id="bplay" type="button" aria-label="Riproduci">▶</button>
+      <button class="play" id="bplay" type="button" aria-label="Riproduci">▶︎</button>
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
       <input type="range" id="trange" min="-10800" max="0" step="1" value="0" aria-label="Tempo: trascina a sinistra per tornare indietro, tutto a destra è il live">
       <button class="tl live" id="tlabel" type="button" aria-label="Scegli giorno e ora">LIVE</button>
@@ -212,7 +218,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -223,7 +229,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn primary" id="save" type="button">Salva</button>
     </div>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -622,7 +628,30 @@ function selInfo(){
 const selLayer = L.layerGroup().addTo(map);
 let sel = null, cursorMk = null;
 const hhmm = t => new Date(t * 1000).toLocaleTimeString('it-CH', {hour:'2-digit', minute:'2-digit'});
+/* foto del velivolo da Planespotters.net (gratuita: si cita il fotografo e la foto porta alla sua pagina) */
+const photoCache = new Map();
+async function photoFor(v){
+  const reg = String(v.regLbl || '').trim(), hex = v.src === 'ADS-B' && isHex(v.hex) ? v.hex.toUpperCase() : '';
+  const key = hex ? 'hex/' + hex : reg ? 'reg/' + encodeURIComponent(reg.toUpperCase()) : '';
+  if (!key) return null;
+  if (photoCache.has(key)) return photoCache.get(key);
+  const pr = fetch('https://api.planespotters.net/pub/photos/' + key).then(r => r.ok ? r.json() : null).then(async j => {
+    let ph = j && j.photos && j.photos[0];
+    if (!ph && hex && reg) { const j2 = await fetch('https://api.planespotters.net/pub/photos/reg/' + encodeURIComponent(reg.toUpperCase())).then(r => r.ok ? r.json() : null).catch(() => null); ph = j2 && j2.photos && j2.photos[0]; }
+    return ph ? {src:ph.thumbnail.src, link:ph.link, by:ph.photographer} : null;
+  }).catch(() => null);
+  photoCache.set(key, pr);
+  return pr;
+}
+async function showPhoto(v){
+  const a = $('bphoto'); a.hidden = true;
+  const ph = await photoFor(v);
+  if (!ph || !sel || sel.id !== v.id) return;
+  a.href = ph.link; a.querySelector('img').src = ph.src; a.querySelector('span').textContent = '© ' + ph.by;
+  a.title = 'Foto di ' + ph.by + ' su Planespotters.net'; a.hidden = false;
+}
 async function select(v){
+  showPhoto(v);
   if (cursorMk) { map.removeLayer(cursorMk); cursorMk = null; }
   sel = {id:v.id, hex:v.hex || '', v, pts:[], hist:[]};
   $('baro').hidden = false;
@@ -793,7 +822,7 @@ function setT(t, now){
 function goLive(){
   layer.clearLayers(); marks.clear(); ropeLayer.clearLayers(); ropes.length = 0;
   mode = 'live'; winEnd = null; replayT = 0; setWin(); $('trange').value = 0; tLabel();
-  clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶';
+  clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎';
   status('ogn', 'wait'); status('adsb', 'wait');
   render(); tick(); streamOpen();
 }
@@ -855,7 +884,7 @@ $('trange').addEventListener('change', () => {
 let speed = 10; const SPEEDS = [1, 10, 60];
 $('bspeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('bspeed').textContent = '×' + speed; });
 $('bplay').addEventListener('click', () => {
-  if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶'; return; }
+  if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎'; return; }
   let t = mode === 'live' ? nowS() - 3600 : replayT;
   $('bplay').textContent = '❚❚';
   setT(t, true);
