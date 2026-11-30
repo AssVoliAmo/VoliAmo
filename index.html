@@ -218,7 +218,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v5.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -309,19 +309,52 @@ const fmtAlt = m => S.unit === 'ft' ? `${Math.round(m*3.28084/10)*10} ft` : `${M
 const kmDist = (a,b,c,d) => { const R=6371, r=Math.PI/180, x=(d-b)*r*Math.cos((a+c)/2*r), y=(c-a)*r; return R*Math.hypot(x,y); };
 const proxyBase = () => (S.proxy || '').trim().replace(/\/+$/,'');
 
-function svgFor(cat, color){
+/* pittogramma secondo il tipo: codice ICAO dall'ADS-B (es. AS50, A109) o modello del registro OGN (es. "AS 350") */
+const SHAPE_RX = [
+  ['heli_small', /^(R22|R44|R66|AS50|EC20|EC30|B06|B505|B407|G2CA|H500|MD52|MD60)$|ECUREUIL|ÉCUREUIL|AS ?350|\bH ?125\b|\bH ?130\b|EC ?1[23]0|ROBINSON|\bR ?(22|44|66)\b|CABRI|BELL ?(206|505|407)/],
+  ['heli_long',  /^(A109|A119|A169|A139|A189|A149)$|AGUSTA|\bAW ?1\d\d|\bA ?109|KOALA|KOPTER|\bAW ?09/],
+  ['heli_large', /^(AS32|AS3B|EC25|EC75|NH90|S92|S61|MI8|MI17|EH10|H215)$|PUMA|AS ?332|\bH ?2[12]5|EC ?225|NH ?90|S-?92|MI-?(8|17)|AW ?101/],
+  ['heli_med',   /^(EC35|EC45|BK17|AS55|AS65|B429|B427|EC55|EC60|H160)$|EC ?1[34]5|\bH ?1[346]5\b|BK ?117|AS ?355|AS ?365|DAUPHIN|BELL ?42[79]/],
+  ['fighter',    /^(F18|F18H|F18S|F5|F35|EUFI|RFAL|F16|F15|M346|L39|HAWK|T38|GRIF)$|F\/?A-?18|HORNET|TIGER|F-?35|EUROFIGHTER|RAFALE|GRIPEN/],
+  ['quad',       /^(A38\d|B74\d|B74[A-Z]|A34\d|A124|C17)$/],
+  ['wide',       /^(A30\d|A310|A33\d|A35\d|A35K|B76\d|B77\d|B77[LW]|B78\d|B78X|MD11|DC10|IL96|A400)$/],
+  ['bizjet',     /^(C25[ABCM]|C5[0-9][0-9A-Z]|C68A|C700|C750|PC24|GLF\d|GL[57]T|GLEX|CL[36]\d|E5[05]P|E545|E550|FA\d[0-9X]|F2TH|F900|LJ\d\d|H25B|HDJT|PRM1|SF50|EA50|BE40|G280|ASTR|GALX)$|CITATION|PC-?24|FALCON|CHALLENGER|LEARJET|PHENOM/],
+  ['twin',       /^(DA42|DA62|BE58|BE55|BE95|BE20|BE30|BE9L|B350|P68|PA34|PA44|PA31|C310|C340|C414|C421|DHC6|P180|BN2P|D228|PC12X)$|TWIN|BARON|KING ?AIR|DA ?42|DA ?62|P ?68|SENECA|SEMINOLE|OTTER|AVANTI/],
+  ['turboprop',  /^(PC6T|PC6P|PC12|PC7|PC9|PC21|TBM\d|TBM|C208|KODI|PC7X|M600|PA46)$|PILATUS|PORTER|PC-?(6|7|9|12|21)|TBM|CARAVAN|KODIAK/],
+];
+function shapeOf(v, cat){
+  if (!['heli','power','jet'].includes(cat)) return cat;   // il traino resta con la corda
+  const m = String(v.model || v.type || '').toUpperCase().trim();
+  if (m) for (const [k, rx] of SHAPE_RX) {
+    const isHeli = k.startsWith('heli');
+    if ((cat === 'heli') !== isHeli) continue;
+    if (rx.test(m)) return k;
+  }
+  return cat;
+}
+function svgFor(cat, color, shape){
   const shapes = {
+    turboprop:'<path d="M10.5 1.2h11v1.3h-11z"/><path d="M16 1.8c1.7 0 2.4 2.4 2.4 5l-.4 21h-4l-.4-21c0-2.6.7-5 2.4-5z"/><path d="M1 11.2 15 10h2l14 1.2v4.4L17 15h-2L1 15.6z"/><rect x="9.5" y="26.4" width="13" height="3.4" rx="1"/>',
+    twin:'<path d="M16 2.2c1.5 0 2 2 2 4.4l-.5 19h-3l-.5-19c0-2.4.5-4.4 2-4.4z"/><rect x="1" y="11" width="30" height="4.4" rx="1.2"/><rect x="7.6" y="7.6" width="3.4" height="9.4" rx="1.6"/><rect x="21" y="7.6" width="3.4" height="9.4" rx="1.6"/><rect x="5.8" y="6.6" width="7" height="1.1" rx=".5"/><rect x="19.2" y="6.6" width="7" height="1.1" rx=".5"/><rect x="9.5" y="23.4" width="13" height="3.4" rx="1"/>',
+    bizjet:'<path d="M16 1.5c1.3 0 1.9 1.8 1.9 3.8v19.2l-1.9 2.5-1.9-2.5V5.3c0-2 .6-3.8 1.9-3.8z"/><path d="M14.4 11.5 2.2 19.2v1.6l12.2-3.4zM17.6 11.5l12.2 7.7v1.6l-12.2-3.4z"/><rect x="11.3" y="19" width="2.8" height="6" rx="1.3"/><rect x="17.9" y="19" width="2.8" height="6" rx="1.3"/><path d="M16 25.4 21.5 27.8v1.6H10.5v-1.6z"/>',
+    wide:'<path d="M16 .8c1.7 0 2.5 2 2.5 4.2v6.6l13 7.6v2.6l-13-3.6v7l3.6 2.6v2L16 28.6l-6.1 1.2v-2l3.6-2.6v-7L.5 21.8v-2.6l13-7.6V5c0-2.2.8-4.2 2.5-4.2z"/><rect x="6.4" y="15.6" width="3" height="5.4" rx="1.4"/><rect x="22.6" y="15.6" width="3" height="5.4" rx="1.4"/>',
+    quad:'<path d="M16 .8c1.7 0 2.5 2 2.5 4.2v6.6l13 7.6v2.6l-13-3.6v7l3.6 2.6v2L16 28.6l-6.1 1.2v-2l3.6-2.6v-7L.5 21.8v-2.6l13-7.6V5c0-2.2.8-4.2 2.5-4.2z"/><rect x="8.6" y="14.4" width="2.4" height="4.6" rx="1.1"/><rect x="21" y="14.4" width="2.4" height="4.6" rx="1.1"/><rect x="3.8" y="17.4" width="2.4" height="4.6" rx="1.1"/><rect x="25.8" y="17.4" width="2.4" height="4.6" rx="1.1"/>',
+    fighter:'<path d="M16 .8c1 0 1.6 2.4 1.7 5l.3 4.4 7.8 7.2v2.4l-7.6-2.2.2 5.2 4.4 3.4v2l-6.8-1.4-6.8 1.4v-2l4.4-3.4.2-5.2-7.6 2.2v-2.4l7.8-7.2.3-4.4c.1-2.6.7-5 1.7-5z"/><path d="M13.4 21.6l-1.6-3.6M18.6 21.6l1.6-3.6" stroke-width="1.2"/>',
+    heli_small:'<ellipse cx="16" cy="13.6" rx="4.6" ry="6.4"/><rect x="15.1" y="18.5" width="1.8" height="11.5" rx=".8"/><rect x="11.8" y="24.6" width="8.4" height="1.5" rx=".7"/><rect x="16.6" y="28.6" width="3.8" height="1.5" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(30 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(150 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(270 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
+    heli_med:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
+    heli_long:'<path d="M16 2c2.3 0 3.6 2.3 3.7 5.1l.2 13.2c0 1.8-1.6 3-3.9 3s-3.9-1.2-3.9-3l.2-13.2C12.4 4.3 13.7 2 16 2z"/><rect x="10.3" y="13.5" width="2.8" height="6" rx="1.2"/><rect x="18.9" y="13.5" width="2.8" height="6" rx="1.2"/><rect x="15.1" y="22" width="1.8" height="9.5" rx=".8"/><rect x="11.8" y="27" width="8.4" height="1.4" rx=".7"/><rect x="16.8" y="30" width="4" height="1.4" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
+    heli_large:'<rect x="10.8" y="1.6" width="10.4" height="22.5" rx="5"/><rect x="14.6" y="22.5" width="2.8" height="8.5" rx="1.2"/><rect x="10.8" y="27" width="10.4" height="1.8" rx=".8"/><rect x="17.2" y="29.6" width="4.6" height="1.6" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     glider:'<path d="M16 2.5c1.4 0 1.8 2.5 1.6 5.5l-.7 18h-1.8l-.7-18c-.2-3 .2-5.5 1.6-5.5z"/><path d="M16 10.2l14.6 1.3c.8.1.9 1 .1 1.2L16 14.4 1.3 12.7c-.8-.2-.7-1.1.1-1.2z"/><path d="M10.6 25.1h10.8c.6 0 .6 1.5 0 1.5H10.6c-.6 0-.6-1.5 0-1.5z"/>',
     power:'<path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/>',
     jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v7.4l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
-    heli:'<circle cx="16" cy="13" r="12.5" fill-opacity=".16"/><rect x="15" y="-1" width="2" height="28" rx="1" transform="rotate(45 16 13)"/><rect x="15" y="-1" width="2" height="28" rx="1" transform="rotate(-45 16 13)"/><ellipse cx="16" cy="13.5" rx="4.6" ry="6.4"/><rect x="15" y="18" width="2" height="11" rx=".8"/><rect x="17" y="25.5" width="1.6" height="5" rx=".6"/>',
+    heli:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     para:'<path d="M2.5 11.5C5.5 5.5 10.5 3.5 16 3.5s10.5 2 13.5 8l-3 1.3C24 8.6 20.4 7 16 7s-8 1.6-10.5 5.8z"/><path d="M5.5 12.8 15 24.5M26.5 12.8 17 24.5M11 9.5l4.3 15M21 9.5l-4.3 15" stroke-width=".9" fill="none"/><circle cx="16" cy="25.5" r="2.6"/>',
     hang:'<path d="M16 3.5 31 20.2c.4.5.1 1.2-.6 1.1L16 17.6 1.6 21.3c-.7.1-1-.6-.6-1.1z"/><path d="M15.4 4.5h1.2v13.6h-1.2z" fill="#fff" fill-opacity=".55"/><path d="M8 14.4h16v1.1H8z" fill="#fff" fill-opacity=".55"/><circle cx="16" cy="23.6" r="2.5"/>',
     drone:'<rect x="12.5" y="12.5" width="7" height="7" rx="1.5"/><path d="M7.5 7.5 24.5 24.5M24.5 7.5 7.5 24.5" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="7" r="4.6" fill-opacity=".45"/><circle cx="25" cy="7" r="4.6" fill-opacity=".45"/><circle cx="7" cy="25" r="4.6" fill-opacity=".45"/><circle cx="25" cy="25" r="4.6" fill-opacity=".45"/>',
     tow:'<g transform="translate(4 0) scale(.75)"><path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/></g><path d="M16 20.5V31" stroke-width="1.6" stroke-dasharray="2.2 1.4" fill="none"/>',
     other:'<path d="M16 2.5c5.4 0 9.3 3.9 9.3 9 0 4.7-3.7 8.4-6.6 11.2h-5.4C10.4 19.9 6.7 16.2 6.7 11.5c0-5.1 3.9-9 9.3-9z"/><path d="M13.6 23.6h4.8l.3 1h-5.4z"/><rect x="13.3" y="26.2" width="5.4" height="3.8" rx=".8"/><path d="M13.6 24.6l-.1 1.6M18.4 24.6l.1 1.6" stroke-width=".8"/>'
   };
-  return `<svg viewBox="0 0 32 32" style="fill:${color};stroke:${color};stroke-width:0">${shapes[cat] || shapes.other}</svg>`;
+  return `<svg viewBox="0 0 32 32" style="fill:${color};stroke:${color};stroke-width:0">${shapes[shape] || shapes[cat] || shapes.other}</svg>`;
 }
 
 function upsert(o){
@@ -573,8 +606,8 @@ function render(){
     if (NOW - v.seenAt > (KEEPLOST.includes(v.cat) ? (mode === 'live' ? LOST_MS : 3*60*1000) : 3*60*1000)) continue;
     if (S.altmax < 13000 && v.alt > S.altmax) continue;
     const al = alerts.get(v.id), cat = v.towing ? 'tow' : v.cat, color = al ? css(al.lvl === 2 ? '--c-ra' : '--c-ta') : css(TYPES[cat].c);
-    const rot = ['para','heli','drone','other'].includes(cat) ? 0 : v.trk;
-    const html = `<div class="ac ${sz}${lost ? ' lost' : ''}${al ? ' al' + al.lvl : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color)}</div>` +
+    const rot = ['para','drone','other'].includes(cat) ? 0 : v.trk;   // gli elicotteri ora hanno muso e coda: si girano
+    const html = `<div class="ac ${sz}${lost ? ' lost' : ''}${al ? ' al' + al.lvl : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color, shapeOf(v, cat))}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
         : `<span class="lb">${v.model || v.cn || v.call ? esc([v.model, v.cn || v.call].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${al && al.dz != null ? ` <b>${al.dz >= 0 ? '+' : '−'}${Math.abs(Math.round(al.dz / 10) * 10)}</b>` : ''}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
     const [lat, lon] = predict(v, NOW);
@@ -608,8 +641,8 @@ function selInfo(){
   if (!sel) return;
   const v = sel.v, NOW = mode === 'live' ? Date.now() : replayT * 1000;
   const cat = v.towing ? 'tow' : v.cat, color = css(TYPES[cat].c), lost = isLost(v, NOW);
-  $('bico').innerHTML = svgFor(cat, color);
-  $('bico').firstChild.style.transform = ['para','heli','drone','other'].includes(cat) ? '' : `rotate(${v.trk || 0}deg)`;
+  $('bico').innerHTML = svgFor(cat, color, shapeOf(v, cat));
+  $('bico').firstChild.style.transform = ['para','drone','other'].includes(cat) ? '' : `rotate(${v.trk || 0}deg)`;
   const name = [v.model, v.cn || v.call].filter(Boolean).join(' ') || v.regLbl || (v.name && !isHex(v.name) ? v.name : '') || 'Sconosciuto';
   $('bname').textContent = name;
   $('breg').textContent = [name === v.regLbl ? '' : v.regLbl, v.src].filter(Boolean).join(' · ');
