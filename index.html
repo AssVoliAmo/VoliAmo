@@ -149,7 +149,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (rilievo / satellite)" title="Tocca per cambiare carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span></button>
+  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (OpenStreetMap / satellite)" title="Tocca per cambiare carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span></button>
   <div class="pill" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span><span class="lbl">OGN</span> <span id="n-ogn">–</span></div>
   <div class="pill" title="ADS-B / Mode-S"><span class="dot" id="st-adsb"></span><span class="lbl">ADS-B</span> <span id="n-adsb">–</span></div>
 </div>
@@ -190,7 +190,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="gear" type="button" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Impostazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v4.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -202,7 +202,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
       <button class="btn" id="locate" type="button">Centra su di me</button>
       <button class="btn primary" id="save" type="button">Salva</button>
     </div>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte: rilievo © Esri, USGS, NOAA, Terrarium/AWS (SRTM); satellite © Esri, Maxar, Earthstar. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -256,53 +256,21 @@ map.attributionControl.setPrefix(false).setPosition('bottomright');
 /* carte di sfondo: si cambiano toccando VoliAmo in alto a sinistra */
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
 const BASES = {
-  rilievo:{n:'Rilievo', url:ESRI('World_Shaded_Relief'), terrain:true, o:{maxZoom:19, maxNativeZoom:13},
-    att:'Terreno: Terrarium/AWS (SRTM) · Rilievo © Esri, USGS, NOAA'},
+  osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   sat:{n:'Satellite', url:ESRI('World_Imagery'), o:{maxZoom:19, maxNativeZoom:18}, att:'Immagini © Esri, Maxar, Earthstar', dark:true, over:ESRI('Reference/World_Boundaries_and_Places')},
 };
-if (!BASES[S.map]) S.map = 'rilievo';
-/* "Rilievo" come la cartina del vento di voliamo.ch: colori per quota calcolati dalle piastrelle di altitudine
-   Terrarium (AWS, SRTM) e, sopra, l'ombreggiatura Esri in modalità "moltiplica" */
-const HYPSO = [[-50,[196,220,233]], [300,[200,223,235]], [700,[214,229,238]], [1100,[228,235,240]], [1500,[238,240,240]],
-  [1900,[240,236,228]], [2300,[232,214,190]], [2800,[218,184,148]], [3400,[206,164,128]], [4000,[236,236,238]], [4800,[250,250,252]]];
-const HLUT = (() => { const a = new Uint8ClampedArray(512 * 3); for (let i = 0; i < 512; i++) { const h = i * 10 - 50;
-  let j = 1; while (j < HYPSO.length - 1 && h > HYPSO[j][0]) j++;
-  const [h0, c0] = HYPSO[j-1], [h1, c1] = HYPSO[j], k = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
-  for (let q = 0; q < 3; q++) a[i * 3 + q] = c0[q] + (c1[q] - c0[q]) * k; } return a; })();
-const Hypso = L.GridLayer.extend({
-  createTile(c, done){
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const img = new Image(); img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const g = cv.getContext('2d', {willReadFrequently:true}); g.drawImage(img, 0, 0);
-      const d = g.getImageData(0, 0, 256, 256), p = d.data;
-      for (let i = 0; i < p.length; i += 4) {
-        const h = p[i] * 256 + p[i+1] + p[i+2] / 256 - 32768;
-        const j = Math.max(0, Math.min(511, Math.round((h + 50) / 10))) * 3;
-        p[i] = HLUT[j]; p[i+1] = HLUT[j+1]; p[i+2] = HLUT[j+2]; p[i+3] = 255;
-      }
-      g.putImageData(d, 0, 0); done(null, cv);
-    };
-    img.onerror = () => done(null, cv);
-    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${c.z}/${c.x}/${c.y}.png`;
-    return cv;
-  }
-});
-map.createPane('relief'); map.getPane('relief').style.zIndex = 250; map.getPane('relief').style.mixBlendMode = 'multiply'; map.getPane('relief').style.pointerEvents = 'none';
-let baseLayer = null, overLayer = null, hypsoLayer = null;
+if (!BASES[S.map]) S.map = 'osm';
+let baseLayer = null, overLayer = null;
 function setBase(k){
-  const b = BASES[k] || BASES.rilievo; S.map = BASES[k] ? k : 'rilievo';
-  [baseLayer, overLayer, hypsoLayer].forEach(l => { if (l) map.removeLayer(l); }); overLayer = hypsoLayer = null;
-  if (b.terrain) {
-    hypsoLayer = new Hypso({maxZoom:19, maxNativeZoom:13, attribution:b.att}).addTo(map);
-    baseLayer = L.tileLayer(b.url, Object.assign({pane:'relief', opacity:.9}, b.o)).addTo(map);
-  } else baseLayer = L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o)).addTo(map);
+  const b = BASES[k] || BASES.osm; S.map = BASES[k] ? k : 'osm';
+  [baseLayer, overLayer].forEach(l => { if (l) map.removeLayer(l); }); overLayer = null;
+  baseLayer = L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o)).addTo(map);
   if (b.over) overLayer = L.tileLayer(b.over, {maxZoom:19, maxNativeZoom:13, opacity:.9}).addTo(map);
   document.documentElement.classList.toggle('dark-map', !!b.dark);
 }
 setBase(S.map);
-// toccando la scritta VoliAmo si passa da rilievo a satellite e viceversa
-$('brand').addEventListener('click', () => { setBase(S.map === 'sat' ? 'rilievo' : 'sat'); save(); render(); if (sel) drawSel(); });
+// toccando la scritta VoliAmo si passa da OpenStreetMap a satellite e viceversa
+$('brand').addEventListener('click', () => { setBase(S.map === 'sat' ? 'osm' : 'sat'); save(); render(); if (sel) drawSel(); });
 
 /* ---------- traffico ---------- */
 const trailLayer = L.layerGroup().addTo(map), ropeLayer = L.layerGroup().addTo(map), layer = L.layerGroup().addTo(map), ropes = [];
