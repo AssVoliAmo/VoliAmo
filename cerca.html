@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>VoliAmo · Archivio</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14202b;--mut:#5b6b78;--line:#dde3e8;--sea:#0a3a8c;--red:#d62828;--bg:#fff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:Barlow,system-ui,sans-serif;color:var(--ink);background:#eef1f4}
+#map{position:fixed;inset:0}
+#brand{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:1000;border:0;background:var(--bg);border-radius:10px;
+  padding:7px 12px;font:600 19px "Barlow Condensed",sans-serif;color:var(--ink);cursor:pointer}
+#brand b{color:var(--sea)} #brand small{font:500 13px Barlow;color:var(--mut);margin-left:6px}
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--bg);border-radius:14px 14px 0 0;
+  padding:10px 12px calc(8px + env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;border:1px solid var(--line);background:#f6f8fa;border-radius:8px;padding:7px;font:600 15px "Barlow Condensed";color:var(--mut)}
+.tabs button.on{background:var(--sea);border-color:var(--sea);color:#fff}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+label{font-size:13px;color:var(--mut)}
+input,select{font:500 16px Barlow;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff;color:var(--ink);min-width:0}
+input.grow{flex:1}
+.go{border:0;background:var(--sea);color:#fff;border-radius:8px;padding:8px 14px;font:600 16px "Barlow Condensed";cursor:pointer}
+.msg{font-size:14px;color:var(--mut);margin:6px 0}
+.msg.err{color:var(--red)}
+.card{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.card h3{margin:0 0 4px;font:600 17px "Barlow Condensed"}
+.big{font:600 15px Barlow}
+.small{font-size:13px;color:var(--mut)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.btns a,.btns button{font:500 13px Barlow;border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#f6f8fa;color:var(--ink);text-decoration:none;cursor:pointer}
+.list .it{display:flex;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.list .it:last-child{border-bottom:0}
+.flt{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;cursor:pointer}
+.flt span:first-child{font-weight:600}
+#ver{position:fixed;right:8px;bottom:calc(var(--ph,0px) + 24px);z-index:1001;font:500 12px Barlow;color:var(--mut);background:rgba(255,255,255,.85);
+  border-radius:6px;padding:2px 6px;cursor:pointer}
+#info{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
+#info div{background:#fff;border-radius:12px;padding:14px 16px;max-width:430px;font-size:14px;line-height:1.4}
+#info h2{margin:0 0 6px;font:600 20px "Barlow Condensed"}
+.pin{width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid #fff}
+.leaflet-bottom{bottom:var(--ph,0px)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="brand" title="Cambia mappa">Voli<b>Amo</b><small>Archivio 7 giorni</small></button>
+<span id="ver">ⓘ Info · v1.0</span>
+
+<div id="panel">
+  <div class="row" id="keyrow">
+    <label for="key">Chiave archivio</label>
+    <input id="key" type="password" class="grow" autocomplete="off" placeholder="chiave segreta">
+  </div>
+  <div class="tabs"><button id="tab-v" class="on">Cerca velivolo</button><button id="tab-z">Chi è passato qui</button></div>
+
+  <div id="pane-v">
+    <div class="row">
+      <input id="q" class="grow" placeholder="Matricola, sigla o ID FLARM (es. HB-1234, TI, DDA5BA)" autocapitalize="characters">
+    </div>
+    <div class="row">
+      <label>Ultimi</label>
+      <select id="days"><option value="1">24 ore</option><option value="2">2 giorni</option><option value="3">3 giorni</option><option value="7" selected>7 giorni</option></select>
+      <button class="go" id="go-v">Cerca</button>
+    </div>
+  </div>
+
+  <div id="pane-z" hidden>
+    <div class="msg">Tocca la carta per mettere il punto.</div>
+    <div class="row">
+      <label>Raggio</label>
+      <select id="km"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>20</option><option>50</option></select><label>km</label>
+    </div>
+    <div class="row">
+      <label>Fino a</label><input id="until" type="datetime-local">
+      <select id="hrs"><option value="1">1 ora prima</option><option value="2" selected>2 ore prima</option><option value="3">3 ore prima</option><option value="6">6 ore prima</option></select>
+      <button class="go" id="go-z">Cerca</button>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<div id="info"><div>
+  <h2>Archivio VoliAmo</h2>
+  <p>Serve a ritrovare un velivolo smarrito: ultima posizione, voli e soste degli ultimi <b>7 giorni</b> sull'arco alpino (OGN/FLARM al secondo, ADS-B ogni 5 secondi sotto i 6000 m).</p>
+  <p>Non viene registrato niente dalle <b>22 alle 7</b>. Chi nel registro OGN ha chiesto di non essere tracciato non compare.</p>
+  <p>L'archivio è privato: senza la chiave non si vede niente, e la mappa pubblica continua a mostrare i dati OGN solo per 24 ore. Non condividere la chiave né i dati oltre le 24 ore.</p>
+  <p class="small">v1.0 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi).</p>
+  <div class="btns"><button onclick="info.style.display='none'">Chiudi</button></div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const API = 'https://voliamo.matthews-pellegrini.workers.dev';
+const $ = id => document.getElementById(id);
+const info = $('info');
+$('ver').onclick = () => info.style.display = 'flex';
+
+// ---- carta: OSM e satellite, si cambia toccando VoliAmo ----
+const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+const map = L.map('map', { zoomControl: false }).setView([46.30, 8.80], 9);
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+const sat = L.layerGroup([L.tileLayer(ESRI('World_Imagery'), { maxZoom: 19, maxNativeZoom: 18, attribution: 'Immagini © Esri, Maxar, Earthstar' }),
+  L.tileLayer(ESRI('Reference/World_Boundaries_and_Places'), { maxZoom: 19, maxNativeZoom: 18 })]);
+osm.addTo(map); let isSat = false;
+$('brand').onclick = () => { isSat = !isSat; if (isSat) { map.removeLayer(osm); sat.addTo(map); } else { map.removeLayer(sat); osm.addTo(map); } };
+const layer = L.layerGroup().addTo(map);
+const fit = () => document.documentElement.style.setProperty('--ph', $('panel').offsetHeight + 'px');
+new ResizeObserver(fit).observe($('panel')); fit();
+
+// ---- chiave ----
+try { $('key').value = localStorage.getItem('voliamo-archivio-key') || ''; } catch (e) {}
+$('key').onchange = () => { try { localStorage.setItem('voliamo-archivio-key', $('key').value.trim()); } catch (e) {} };
+const key = () => $('key').value.trim();
+
+// ---- registro OGN (matricole, sigle) ----
+let ddb = null;
+async function loadDdb() {
+  if (ddb) return ddb;
+  const r = await fetch(API + '/ddb'); const j = await r.json();
+  const yes = v => v === true || v === 'Y' || v === 'y' || v === 1 || v === '1';
+  ddb = (j.devices || []).map(x => ({ hex: String(x.device_id || '').toUpperCase(), reg: String(x.registration || '').trim(), cn: String(x.cn || '').trim(),
+    model: String(x.aircraft_model || '').trim(), tracked: x.tracked === undefined ? true : yes(x.tracked), identified: x.identified === undefined ? true : yes(x.identified) }));
+  return ddb;
+}
+const norm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const ddbHex = hex => (ddb || []).find(d => d.hex === hex);
+const nameOf = (hex, src) => { const d = ddbHex(hex); if (d && d.identified && (d.reg || d.cn)) return [d.reg, d.cn && '(' + d.cn + ')', d.model].filter(Boolean).join(' ');
+  return (src === 'a' ? 'ADS-B ' : 'FLARM ') + hex; };
+
+// ---- formati ----
+const fmt = t => new Date(t * 1000).toLocaleString('it-CH', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const fmtH = t => new Date(t * 1000).toLocaleTimeString('it-CH', { hour: '2-digit', minute: '2-digit' });
+const ago = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 60 ? m + ' min fa' : m < 1440 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min fa' : Math.floor(m / 1440) + ' g ' + Math.floor(m % 1440 / 60) + ' h fa'; };
+const out = $('out');
+const say = (t, err) => out.innerHTML = `<div class="msg${err ? ' err' : ''}">${t}</div>`;
+async function api(path) {
+  if (!key()) throw new Error('Inserisci la chiave archivio.');
+  const r = await fetch(API + path + (path.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key()));
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'errore ' + r.status);
+  return j;
+}
+
+// ---- schede ----
+let mode = 'v';
+function setMode(m) { mode = m; $('tab-v').classList.toggle('on', m === 'v'); $('tab-z').classList.toggle('on', m === 'z');
+  $('pane-v').hidden = m !== 'v'; $('pane-z').hidden = m !== 'z'; out.innerHTML = ''; fit(); }
+$('tab-v').onclick = () => setMode('v'); $('tab-z').onclick = () => setMode('z');
+const pad = n => String(n).padStart(2, '0');
+const localInput = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+$('until').value = localInput(new Date());
+
+// ---- cerca un velivolo ----
+const ALT = [[38, 140, 140], [24, 22, 72]];
+const altCol = a => { const k = Math.max(0, Math.min(1, (a - 400) / 3600)); const c = ALT[0].map((v, i) => Math.round(v + (ALT[1][i] - v) * k)); return `rgb(${c})`; };
+$('go-v').onclick = () => searchAircraft($('q').value);
+$('q').onkeydown = e => { if (e.key === 'Enter') searchAircraft($('q').value); };
+
+async function searchAircraft(text, win) {
+  const t = norm(text); if (!t) return say('Scrivi una matricola, una sigla o un ID FLARM.', true);
+  say('Cerco nel registro…');
+  try { await loadDdb(); } catch (e) { /* senza registro si cerca solo per ID */ }
+  let cand = (ddb || []).filter(d => norm(d.reg) === t || d.hex === t || norm(d.cn) === t);
+  if (!cand.length && /^[0-9A-F]{6}$/.test(t)) cand = [{ hex: t, reg: '', cn: '', model: '', tracked: true, identified: true }];
+  if (!cand.length) return say('Nessun velivolo con questo nome nel registro OGN. Prova con l\'ID FLARM (6 caratteri, es. DDA5BA).', true);
+  cand = cand.filter(d => d.tracked);
+  if (!cand.length) return say('Il pilota ha chiesto nel registro OGN di non essere tracciato: nessun dato.', true);
+  if (cand.length > 1 && !cand.some(d => d.hex === t || norm(d.reg) === t)) {
+    out.innerHTML = '<div class="msg">Più velivoli con questa sigla, scegli:</div><div class="list card">' +
+      cand.slice(0, 30).map(d => `<div class="it" data-h="${d.hex}"><span>${d.reg || d.hex} ${d.cn ? '(' + d.cn + ')' : ''}</span><span class="small">${d.model} · ${d.hex}</span></div>`).join('') + '</div>';
+    out.querySelectorAll('.it').forEach(el => el.onclick = () => loadTrack(el.dataset.h, win)); return;
+  }
+  const exact = cand.find(d => d.hex === t || norm(d.reg) === t) || cand[0];
+  loadTrack(exact.hex, win);
+}
+
+async function loadTrack(hex, win) {
+  say('Cerco nell\'archivio…');
+  const now = Math.floor(Date.now() / 1000);
+  const da = win ? win[0] : now - (+$('days').value) * 86400, a = win ? win[1] : now;
+  let j; try { j = await api(`/archivio/cerca?hex=${hex}&da=${da}&a=${a}`); } catch (e) { return say(e.message, true); }
+  layer.clearLayers();
+  const d = ddbHex(hex);
+  const title = d && d.identified ? [d.reg, d.cn && '(' + d.cn + ')'].filter(Boolean).join(' ') || hex : (j.meta && (j.meta[2] || j.meta[3])) || hex;
+  const model = d && d.identified ? d.model : j.meta ? j.meta[1] : '';
+  if (!j.pts.length && !j.gnd.length) return out.innerHTML = `<div class="card"><h3>${title}</h3><div class="msg">Nessuna posizione nell'archivio tra ${fmt(j.da)} e ${fmt(j.a)}.</div><div class="small">ID ${hex}. Ricorda: niente registrazioni dalle 22 alle 7, e solo dove c'è copertura OGN.</div></div>`;
+  // voli: si divide quando manca il segnale per più di 10 minuti
+  const flights = []; let cur = null;
+  for (const p of j.pts) { if (!cur || p[0] - cur[cur.length - 1][0] > 600) flights.push(cur = []); cur.push(p); }
+  const bounds = [];
+  flights.forEach((f, k) => {
+    for (let i = 1; i < f.length; i++) L.polyline([[f[i - 1][1], f[i - 1][2]], [f[i][1], f[i][2]]], { color: altCol(f[i][3]), weight: 2, opacity: .95 }).addTo(layer);
+    f.forEach(p => bounds.push([p[1], p[2]]));
+    L.circleMarker([f[0][1], f[0][2]], { radius: 4, color: '#2a9d8f', weight: 2, fillOpacity: 1, fillColor: '#fff' }).bindTooltip('Inizio ' + fmt(f[0][0])).addTo(layer);
+  });
+  j.gnd.forEach(g => { L.circleMarker([g[1], g[2]], { radius: 4, color: '#666', weight: 1, fillColor: '#999', fillOpacity: .8 }).bindTooltip('Fermo ' + fmt(g[0]) + ' · ' + g[3] + ' m').addTo(layer); bounds.push([g[1], g[2]]); });
+  const L0 = j.last;
+  if (L0) {
+    L.marker([L0.lat, L0.lon], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+    L.circle([L0.lat, L0.lon], { radius: 300, color: '#d62828', weight: 1, fillOpacity: .08 }).addTo(layer);
+  }
+  if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+  const ll = L0 ? `${L0.lat.toFixed(5)}, ${L0.lon.toFixed(5)}` : '';
+  out.innerHTML = `<div class="card"><h3>${title} <span class="small">${model || ''} · ${hex}</span></h3>` +
+    (L0 ? `<div class="big" style="color:var(--red)">Ultima posizione: ${fmt(L0.t)} (${ago(L0.t)})</div>
+      <div>${ll} · ${L0.alt} m${L0.fermo ? ' · <b>fermo</b>' : ` · ${L0.spd} km/h · ${L0.vz > 0 ? '+' : ''}${L0.vz} m/s`}</div>
+      <div class="btns"><button id="cp">Copia coordinate</button>
+      <a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${L0.lat},${L0.lon}">Google Maps</a>
+      <a target="_blank" rel="noopener" href="https://map.geo.admin.ch/?swisssearch=${L0.lat},${L0.lon}&zoom=10">swisstopo</a>
+      <button id="zoomlast">Vai</button></div>` : '') +
+    `</div><div class="card"><div class="small">Voli trovati (tocca per vederlo):</div>` +
+    flights.slice().reverse().map((f, i) => { const top = Math.max(...f.map(p => p[3])); return `<div class="flt" data-k="${flights.length - 1 - i}"><span>${fmt(f[0][0])} – ${fmtH(f[f.length - 1][0])}</span><span class="small">max ${top} m · ${f[0][6] === 'a' ? 'ADS-B' : 'FLARM'}</span></div>`; }).join('') +
+    (j.gnd.length ? `<div class="small" style="margin-top:4px">${j.gnd.length} posizioni da fermo (punti grigi), l'ultima ${fmt(j.gnd[j.gnd.length - 1][0])}</div>` : '') + '</div>';
+  if (L0) {
+    $('cp').onclick = () => navigator.clipboard?.writeText(ll).then(() => $('cp').textContent = 'Copiate ✓');
+    $('zoomlast').onclick = () => map.setView([L0.lat, L0.lon], 14);
+  }
+  out.querySelectorAll('.flt').forEach(el => el.onclick = () => { const f = flights[+el.dataset.k]; map.fitBounds(f.map(p => [p[1], p[2]]), { padding: [30, 30], maxZoom: 14 }); });
+}
+
+// ---- chi è passato vicino a un punto ----
+let zp = null, zc = null;
+map.on('click', e => {
+  if (mode !== 'z') return;
+  zp = e.latlng; if (zc) layer.removeLayer(zc);
+  zc = L.circle(zp, { radius: +$('km').value * 1000, color: '#0a3a8c', weight: 1.5, fillOpacity: .08 }).addTo(layer);
+});
+$('km').onchange = () => zc && zc.setRadius(+$('km').value * 1000);
+$('go-z').onclick = async () => {
+  if (!zp) return say('Tocca prima la carta per mettere il punto.', true);
+  const a = Math.floor(new Date($('until').value).getTime() / 1000) || Math.floor(Date.now() / 1000), da = a - (+$('hrs').value) * 3600;
+  say('Cerco…');
+  try { await loadDdb(); } catch (e) {}
+  let j; try { j = await api(`/archivio/zona?lat=${zp.lat.toFixed(5)}&lon=${zp.lng.toFixed(5)}&km=${$('km').value}&da=${da}&a=${a}`); } catch (e) { return say(e.message, true); }
+  const list = j.velivoli.filter(v => { const d = ddbHex(v.hex); return !d || d.tracked; });
+  layer.clearLayers(); zc = L.circle(zp, { radius: +$('km').value * 1000, color: '#0a3a8c', weight: 1.5, fillOpacity: .08 }).addTo(layer);
+  list.forEach(v => L.circleMarker([v.ultimoP[1], v.ultimoP[2]], { radius: 4, color: '#d62828', weight: 1, fillOpacity: .8 }).bindTooltip(nameOf(v.hex, v.src) + ' · ' + fmtH(v.ultimo)).addTo(layer));
+  if (!list.length) return say(`Nessun velivolo entro ${j.km} km tra ${fmt(j.da)} e ${fmtH(j.a)}.`);
+  out.innerHTML = `<div class="msg">${list.length} velivoli entro ${j.km} km tra ${fmt(j.da)} e ${fmtH(j.a)}. Tocca per la traccia.</div><div class="list card">` +
+    list.map(v => `<div class="it" data-h="${v.hex}"><span>${nameOf(v.hex, v.src)}</span><span class="small">${fmtH(v.primo)}–${fmtH(v.ultimo)} · min ${v.dmin} km</span></div>`).join('') + '</div>';
+  out.querySelectorAll('.it').forEach(el => el.onclick = () => { setMode('v'); $('q').value = el.dataset.h; loadTrack(el.dataset.h, [da - 6 * 3600, Math.min(Math.floor(Date.now() / 1000), a + 6 * 3600)]); });
+};
+
+// ---- link diretto: cerca.html?q=HB-1234 ----
+const q0 = new URLSearchParams(location.search).get('q');
+if (q0) { $('q').value = q0; if (key()) searchAircraft(q0); }
+</script>
+</body>
+</html>
