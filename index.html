@@ -275,7 +275,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v10.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v10.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -407,9 +407,9 @@ function svgFor(cat, color, shape){
     heli_large:'<rect x="10.8" y="1.6" width="10.4" height="22.5" rx="5"/><rect x="14.6" y="22.5" width="2.8" height="8.5" rx="1.2"/><rect x="10.8" y="27" width="10.4" height="1.8" rx=".8"/><rect x="17.2" y="29.6" width="4.6" height="1.6" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     glider:'<path d="M16 2.5c1.4 0 1.8 2.5 1.6 5.5l-.7 18h-1.8l-.7-18c-.2-3 .2-5.5 1.6-5.5z"/><path d="M16 10.2l14.6 1.3c.8.1.9 1 .1 1.2L16 14.4 1.3 12.7c-.8-.2-.7-1.1.1-1.2z"/><path d="M10.6 25.1h10.8c.6 0 .6 1.5 0 1.5H10.6c-.6 0-.6-1.5 0-1.5z"/>',
     power:'<path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/>',
-    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v10.4l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
+    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v10.6l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
     heli:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
-    para:'<path d="M2.5 11.5C5.5 5.5 10.5 3.5 16 3.5s10.5 2 13.5 8l-3 1.3C24 8.6 20.4 7 16 7s-8 1.6-10.5 5.8z"/><path d="M5.5 12.8 15 24.5M26.5 12.8 17 24.5M11 9.5l4.3 15M21 9.5l-4.3 15" stroke-width=".9" fill="none"/><circle cx="16" cy="25.5" r="2.6"/>',
+    para:'<path d="M1.8 12.6C4.8 6 10 2.8 16 2.8s11.2 3.2 14.2 9.8l-4.4 2.2C23.4 10.6 20.2 9 16 9s-7.4 1.6-9.8 5.8z"/><path d="M6.4 14.4 15 24.6M25.6 14.4 17 24.6M11.4 10.6 15.4 24.6M20.6 10.6 16.6 24.6" stroke-width="1.5" fill="none"/><circle cx="16" cy="26" r="3"/>',
     hang:'<path d="M16 3.5 31 20.2c.4.5.1 1.2-.6 1.1L16 17.6 1.6 21.3c-.7.1-1-.6-.6-1.1z"/><path d="M15.4 4.5h1.2v13.6h-1.2z" fill="#fff" fill-opacity=".55"/><path d="M8 14.4h16v1.1H8z" fill="#fff" fill-opacity=".55"/><circle cx="16" cy="23.6" r="2.5"/>',
     drone:'<rect x="12.5" y="12.5" width="7" height="7" rx="1.5"/><path d="M7.5 7.5 24.5 24.5M24.5 7.5 7.5 24.5" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="7" r="4.6" fill-opacity=".45"/><circle cx="25" cy="7" r="4.6" fill-opacity=".45"/><circle cx="7" cy="25" r="4.6" fill-opacity=".45"/><circle cx="25" cy="25" r="4.6" fill-opacity=".45"/>',
     tow:'<g transform="translate(4 0) scale(.75)"><path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/></g><path d="M16 20.5V31" stroke-width="1.6" stroke-dasharray="2.2 1.4" fill="none"/>',
@@ -581,26 +581,30 @@ const FI_WEB = [
   ['adsb.fi', (la, lo, nm) => `https://opendata.adsb.fi/api/v2/lat/${la}/lon/${lo}/dist/${nm}`],
   ['airplanes.live', (la, lo, nm) => `https://api.airplanes.live/v2/point/${la}/${lo}/${nm}`],
 ];
-async function browserFi(lat, lon, nm){
-  if (Date.now() - fiAt < 5000) return;
+const LOL_WEB = ['adsb.lol', (la, lo, nm) => `https://api.adsb.lol/v2/lat/${la}/lon/${lo}/dist/${nm}`];
+// full = il worker non ha portato nessun ADS-B (fonti che rifiutano i server Cloudflare o non rispondono): lo chiede il browser
+async function browserFi(lat, lon, nm, full){
+  if (Date.now() - fiAt < (full ? 3000 : 5000)) return;
   fiAt = Date.now();
-  for (let k = 0; k < FI_WEB.length; k++) {
-  const i = (fiFirst + k) % FI_WEB.length, [name, url] = FI_WEB[i];
+  const SRC = full ? [LOL_WEB, ...FI_WEB] : FI_WEB;
+  for (let k = 0; k < SRC.length; k++) {
+  const i = full ? k : (fiFirst + k) % FI_WEB.length, [name, url] = SRC[i];
   try {
     const ctl = new AbortController(); setTimeout(() => ctl.abort(), 5000);
     const r = await fetch(url(lat.toFixed(3), lon.toFixed(3), Math.min(250, nm)), {signal:ctl.signal});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json(), now = Date.now();
-    fiFirst = i;
+    if (!full) fiFirst = i;
     // solo quelli che non abbiamo già, o di cui abbiamo una posizione più vecchia
     const extra = (d.ac || d.aircraft || []).filter(x => { const v = ac.get('a' + x.hex); return !v || (now - v.seenAt) / 1000 > (x.seen_pos || 0) + 2; });
     if (mode !== 'live') return;
-    parseADSB({ac:extra}); fiState = ' + ' + name + ' (browser)';
+    const n = parseADSB({ac:extra}); fiState = ' + ' + name + ' (browser)';
+    if (full) { status('adsb', 'ok', (d.ac || d.aircraft || []).length); $('st-adsb').parentElement.title = 'ADS-B · fonte: ' + name + ' (dal browser: il worker non riceve dati)'; }
     render();
     return;
   } catch (e) { /* si prova la fonte successiva */ }
   }
-  fiState = ' · adsb.fi e airplanes.live non raggiungibili dal browser';
+  fiState = full ? '' : ' · adsb.fi e airplanes.live non raggiungibili dal browser';
 }
 async function tick(){
   if (mode !== 'live' || busy) return; // mai due aggiornamenti in contemporanea
@@ -620,7 +624,8 @@ async function tick2(){
       liveOK = true; lastErr = {ogn:d.ognErr, adsb:d.adsbErr, src:d.ognSrc, asrc:d.adsbSrc};
       o = d.ogn != null ? {status:'fulfilled', value:parseOGN(d.ogn)} : {status:'rejected'};
       a = d.adsb != null ? {status:'fulfilled', value:parseADSB(d.adsb)} : {status:'rejected'};
-      if (!/\+ (adsb\.fi|airplanes\.live)/.test(d.adsbSrc || '')) browserFi(c.lat, c.lng, nm); else fiState = '';
+      if (d.adsb == null) browserFi(c.lat, c.lng, nm, true);                    // il worker non ha ADS-B: lo prende il browser
+      else if (!/\+ (adsb\.fi|airplanes\.live)/.test(d.adsbSrc || '')) browserFi(c.lat, c.lng, nm); else fiState = '';
     } catch (e) {
       if (/HTTP 4\d\d/.test(e.message)) liveOK = false;            // worker vecchio senza /live: usa i percorsi separati
       else { o = {status:'rejected'}; a = {status:'rejected'}; }      // rete lenta: riprova al prossimo giro
@@ -1841,7 +1846,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v10.4</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v10.6</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
