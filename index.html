@@ -35,9 +35,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
 /* rilievo: nomi delle cime, piccoli, color terra scuro */
-.pk{position:absolute;left:-5px;top:-7px;white-space:nowrap;font:600 11px/1 Barlow;color:#4a3826;display:flex;align-items:center;gap:3px}
-.pk i{font-style:normal;font-size:9px;color:#5c4632}.pk small{font-weight:500;color:#6d5a46;font-size:10px}
-.pk.ps{color:#3b4a5a}.pk.ps i{font-size:11px;color:#3b4a5a}
+.pk{position:absolute;left:-5px;top:-7px;white-space:nowrap;font:600 12px/1 Barlow;color:#000;display:flex;align-items:center;gap:3px}
+.pk i{font-style:normal;font-size:10px;color:#000}.pk small{font-weight:500;color:#000;font-size:11px}
+.pk.ps i{font-size:12px}
+/* nomi di città e paesi, neri, centrati sul punto */
+.nm{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#000;font:500 12px/1 Barlow}
+.nm.nm2{font:700 15px/1 Barlow;letter-spacing:.3px}.nm.nm3{font:600 13px/1 Barlow}
 .leaflet-layer.shade{mix-blend-mode:multiply}
 
 /* sul satellite: giallo chiaro su una piccola etichetta scura trasparente (niente alone sfumato) */
@@ -281,11 +284,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; nomi delle cime © OpenStreetMap (Overpass). Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass). Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -344,8 +347,8 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   // rilievo: la stessa identica carta della pagina Vento (Esri World Hillshade), con sopra i nomi; le cime arrivano da OpenStreetMap
-  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri, USGS, NOAA · quote Terrarium/AWS (SRTM) · nomi © Esri, HERE, Garmin, OpenStreetMap',
-       shade:ESRI('Elevation/World_Hillshade'), over:ESRI('Canvas/World_Light_Gray_Reference'), peaks:true},
+  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri, USGS, NOAA · quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap',
+       shade:ESRI('Elevation/World_Hillshade'), peaks:true},
 };
 if (S.map === 'sat') S.map = 'rel';             // la carta satellitare è stata sostituita dal rilievo
 if (!BASES[S.map]) S.map = 'osm';
@@ -397,36 +400,55 @@ function setBase(k){
 /* nomi delle cime e dei passi (OpenStreetMap, tramite Overpass): caricati a riquadri di mezzo grado
    e tenuti nel telefono; si mostrano solo i più alti, senza sovrapporsi.
    Overpass vuole poche richieste alla volta: si chiedono riquadri di 1 grado, uno dopo l'altro */
-const peakCells = new Map(); let peakQ = Promise.resolve();
+const peakCells = new Map(); let peakQ = Promise.resolve(), peakRetry = null;
+// tre server Overpass: se uno è occupato o lento si prova il successivo
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+async function overpass(q){
+  for (const u of OVERPASS) {
+    try {
+      const ctl = new AbortController(); setTimeout(() => ctl.abort(), 30000);
+      const r = await fetch(u + '?data=' + encodeURIComponent(q), {signal:ctl.signal});
+      if (r.ok) return await r.json();
+    } catch (e) {}
+  }
+  throw new Error('overpass');
+}
+// tipo: 0 cima, 1 passo, 2 città, 3 cittadina, 4 paese
+const PLACE_K = {city:2, town:3, village:4};
 function peakCell(ci, cj){
   const key = ci + ':' + cj;
   if (peakCells.has(key)) return peakCells.get(key);
   let pr;
-  try { const c = JSON.parse(localStorage.getItem('vv-pk-' + key) || 'null'); if (c && Date.now() - c.at < 60 * 86400e3) { pr = Promise.resolve(c.p); pr.done = c.p; } } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem('vv-nm-' + key) || 'null'); if (c && Date.now() - c.at < 60 * 86400e3) { pr = Promise.resolve(c.p); pr.done = c.p; } } catch (e) {}
   if (!pr) {
-    const s_ = ci, w = cj, bb = `${s_},${w},${s_ + 1},${w + 1}`;
-    const q = `[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb}););out;`;
-    pr = peakQ = peakQ.catch(() => {}).then(() => fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+    const s_ = ci / 2, w = cj / 2, bb = `${s_},${w},${s_ + .5},${w + .5}`;
+    const q = `[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb});node["place"~"^(city|town|village)$"]["name"](${bb}););out;`;
+    pr = peakQ = peakQ.catch(() => {}).then(() => overpass(q)).then(j => {
       const p = (j.elements || []).map(e => { const t = e.tags || {}, ele = parseFloat(String(t.ele || '').replace(',', '.'));
-        return [+e.lat.toFixed(5), +e.lon.toFixed(5), t.name, isFinite(ele) ? Math.round(ele) : 0, t.natural === 'peak' ? 0 : 1]; })
-        .filter(x => x[2] && (x[3] > 0 || x[4]));
-      try { localStorage.setItem('vv-pk-' + key, JSON.stringify({at:Date.now(), p})); } catch (e) {}
+        const k = t.natural === 'peak' ? 0 : PLACE_K[t.place] ?? 1;
+        return [+e.lat.toFixed(5), +e.lon.toFixed(5), t.name, isFinite(ele) ? Math.round(ele) : 0, k, +t.population || 0]; })
+        .filter(x => x[2] && (x[4] !== 0 || x[3] > 0));
+      try { localStorage.setItem('vv-nm-' + key, JSON.stringify({at:Date.now(), p})); } catch (e) {}
       const me = peakCells.get(key); if (me) me.done = p;
       setTimeout(peaksDraw, 0);                                     // appena arriva un riquadro si aggiornano i nomi
       return p;
-    }).catch(() => { peakCells.delete(key); return []; });
+    }).catch(() => {                                                // nessun server ha risposto: si riprova fra mezzo minuto
+      peakCells.delete(key); clearTimeout(peakRetry); peakRetry = setTimeout(peaksDraw, 30000); return [];
+    });
   }
   peakCells.set(key, pr);
   return pr;
 }
+// importanza di un nome: le città prima, poi le cime più alte, poi passi e paesi
+const nmRank = x => x[4] === 2 ? 9000 : x[4] === 3 ? 3600 + Math.min(1000, x[5] / 20) : x[4] === 4 ? 900 + Math.min(1500, x[5] / 2) : x[4] === 1 ? x[3] - 500 : x[3];
 let peakSeq = 0;
 async function peaksDraw(){
   const my = ++peakSeq, z = map.getZoom();
   if (!BASES[S.map].peaks || z < 9) { peakLayer.clearLayers(); return; }
   const b = map.getBounds(), cells = [];
-  for (let i = Math.floor(b.getSouth()); i <= Math.floor(b.getNorth()); i++)
-    for (let j = Math.floor(b.getWest()); j <= Math.floor(b.getEast()); j++) cells.push(i + ':' + j);
-  if (cells.length > 9) { peakLayer.clearLayers(); return; }
+  for (let i = Math.floor(b.getSouth() * 2); i <= Math.floor(b.getNorth() * 2); i++)
+    for (let j = Math.floor(b.getWest() * 2); j <= Math.floor(b.getEast() * 2); j++) cells.push(i + ':' + j);
+  if (cells.length > 24) { peakLayer.clearLayers(); return; }
   // si disegna subito quel che c'è già; i riquadri mancanti arrivano dopo e ridisegnano
   const ready = [];
   for (const c of cells) { const [i, j] = c.split(':').map(Number), pr = peakCell(i, j); if (pr.done) ready.push(pr.done); }
@@ -434,16 +456,17 @@ async function peaksDraw(){
   const all = ready.flat();
   if (my !== peakSeq) return;
   peakLayer.clearLayers();
-  // dal più alto al più basso; un nome solo per riquadro di ~110×40 pixel (i passi valgono come 600 m in meno)
-  const pb = b.pad(0.05), taken = [], W = 110, H = 34;
-  const list = all.filter(x => pb.contains([x[0], x[1]])).sort((a, c) => (c[3] - c[4] * 600) - (a[3] - a[4] * 600));
+  // dal più importante; un nome solo per riquadro di ~105×28 pixel, così non si sovrappongono
+  const pb = b.pad(0.05), taken = [], W = 105, H = 28;
+  const list = all.filter(x => pb.contains([x[0], x[1]])).sort((a, c) => nmRank(c) - nmRank(a));
   for (const x of list) {
     const pt = map.latLngToContainerPoint([x[0], x[1]]);
     if (taken.some(t => Math.abs(t.x - pt.x) < W && Math.abs(t.y - pt.y) < H)) continue;
     taken.push(pt);
-    const html = `<div class="pk${x[4] ? ' ps' : ''}"><i>${x[4] ? '⌣' : '▲'}</i><span>${esc(x[2])}${x[3] ? ' <small>' + x[3] + '</small>' : ''}</span></div>`;
+    const html = x[4] >= 2 ? `<div class="nm nm${x[4]}">${esc(x[2])}</div>`
+      : `<div class="pk${x[4] ? ' ps' : ''}"><i>${x[4] ? '⌣' : '▲'}</i><span>${esc(x[2])}${x[3] ? ' <small>' + x[3] + '</small>' : ''}</span></div>`;
     L.marker([x[0], x[1]], {pane:'peaks', interactive:false, keyboard:false, icon:L.divIcon({html, className:'', iconSize:[0, 0]})}).addTo(peakLayer);
-    if (taken.length > 60) break;
+    if (taken.length > 70) break;
   }
 }
 map.on('moveend', () => peaksDraw());
@@ -1983,7 +2006,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.3</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.4</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
