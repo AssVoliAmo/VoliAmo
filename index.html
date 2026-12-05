@@ -115,7 +115,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .bh b{font:700 17px/1.1 "Barlow Condensed"}
 .bh .sub{color:var(--mute);font-size:13px}
 .ihead .x.share{margin-left:auto}.ihead .x.share+.x{margin-left:0}.ihead .x.share svg{width:19px;height:19px;fill:currentColor;vertical-align:middle}
-.jump{position:relative}.jump svg{display:block}
+.jmp{position:relative;width:20px;height:20px}.jmp svg{display:block}
 .jlbl{position:absolute;left:22px;top:2px;white-space:nowrap;font:500 12px "Barlow Condensed",sans-serif;color:var(--lbl,#111)}
 .dark-map .jlbl{color:#fff3b0;background:rgba(10,15,25,.55);border-radius:4px;padding:0 3px}
 .lastpos{font:600 13px "Barlow Condensed",sans-serif;background:var(--panel);color:var(--ink);border-radius:8px;padding:3px 7px;white-space:nowrap;box-shadow:0 1px 6px rgba(0,0,0,.25);transform:translate(-50%,-130%)}
@@ -273,7 +273,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v9.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v9.7</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -405,7 +405,7 @@ function svgFor(cat, color, shape){
     heli_large:'<rect x="10.8" y="1.6" width="10.4" height="22.5" rx="5"/><rect x="14.6" y="22.5" width="2.8" height="8.5" rx="1.2"/><rect x="10.8" y="27" width="10.4" height="1.8" rx=".8"/><rect x="17.2" y="29.6" width="4.6" height="1.6" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     glider:'<path d="M16 2.5c1.4 0 1.8 2.5 1.6 5.5l-.7 18h-1.8l-.7-18c-.2-3 .2-5.5 1.6-5.5z"/><path d="M16 10.2l14.6 1.3c.8.1.9 1 .1 1.2L16 14.4 1.3 12.7c-.8-.2-.7-1.1.1-1.2z"/><path d="M10.6 25.1h10.8c.6 0 .6 1.5 0 1.5H10.6c-.6 0-.6-1.5 0-1.5z"/>',
     power:'<path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/>',
-    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v9.6l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
+    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v9.7l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
     heli:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     para:'<path d="M2.5 11.5C5.5 5.5 10.5 3.5 16 3.5s10.5 2 13.5 8l-3 1.3C24 8.6 20.4 7 16 7s-8 1.6-10.5 5.8z"/><path d="M5.5 12.8 15 24.5M26.5 12.8 17 24.5M11 9.5l4.3 15M21 9.5l-4.3 15" stroke-width=".9" fill="none"/><circle cx="16" cy="25.5" r="2.6"/>',
     hang:'<path d="M16 3.5 31 20.2c.4.5.1 1.2-.6 1.1L16 17.6 1.6 21.3c-.7.1-1-.6-.6-1.1z"/><path d="M15.4 4.5h1.2v13.6h-1.2z" fill="#fff" fill-opacity=".55"/><path d="M8 14.4h16v1.1H8z" fill="#fff" fill-opacity=".55"/><circle cx="16" cy="23.6" r="2.5"/>',
@@ -796,7 +796,7 @@ function render(){
 /* ---------- lancio dei paracadutisti (stima) ----------
    Quando un aereo da lancio (Porter, Caravan, Twin Otter… o segnato "aereo per paracadutisti" in OGN)
    sale oltre i 2500 m e poi scende di colpo, i paracadutisti sono usciti: se ne mostrano 4–5 che scendono
-   (caduta libera ~55 m/s, circa 50 s, apertura ~1300 m dal suolo, poi ~5 minuti sotto vela). È una stima, non una posizione vera. */
+   (caduta libera ~55 m/s, apertura ~800 m dal suolo, poi ~2 minuti sotto vela). È una stima, non una posizione vera. */
 const JUMP_T = /PC-?6|PORTER|PC6T|C208|CARAVAN|GRAND\s*CARAVAN|DHC-?6|TWIN\s*OTTER|DHC6|SKYVAN|SC7|L-?410|KODIAK|K100|CESSNA\s*20[68]|C206|C182/i;
 const dropSt = new Map(), jumpers = [];
 const jumpLayer = L.layerGroup().addTo(map);
@@ -824,7 +824,7 @@ const DZ = [
   ['Sitterdorf', 47.5089, 9.2625], ['Fehraltorf (Speck)', 47.3764, 8.6489],
 ];
 function launchJumpers(st, v, into = jumpers){
-  const n = 4 + (Math.round(st.at / 1000) % 2), rad = st.trk * Math.PI / 180;   // 4 o 5, sempre uguale per lo stesso lancio
+  const n = 2, rad = st.trk * Math.PI / 180;                     // due paracadutisti per lancio
   let dz = null, best = 15;
   for (const d of DZ) { const k = kmDist(st.lat, st.lon, d[1], d[2]); if (k < best) { best = k; dz = d; } }
   const cLat = dz ? dz[1] : st.lat, cLon = dz ? dz[2] : st.lon;   // atterraggio: campo (o punto di lancio)
@@ -834,22 +834,31 @@ function launchJumpers(st, v, into = jumpers){
   for (let k = 0; k < n; k++) {
     const off = (k - (n - 1) / 2) * 0.06;                         // escono uno dopo l'altro, tutti sopra la zona di apertura
     into.push({lat:oLat + off * Math.cos(rad) / 111.2, lon:oLon + off * Math.sin(rad) / kLon, cLat, cLon, kLon,
-      exit:st.at - (n - 1 - k) * 4000, alt0:st.max, ground, open:ground + 1300, ang:k * 2 * Math.PI / n, lead:k === 0, dz:dz ? dz[0] : ''});
+      exit:st.at - (n - 1 - k) * 4000, alt0:st.max, ground, open:ground + 800, ang:k * 2 * Math.PI / n, lead:k === 0, dz:dz ? dz[0] : ''});
   }
 }
 function jumperAt(j, NOW){
   const t = (NOW - j.exit) / 1000; if (t < 0) return null;
   const tFree = Math.max(0, (j.alt0 - j.open) / 55);
   if (t < tFree) return {lat:j.lat, lon:j.lon, alt:j.alt0 - 55 * t, open:false};     // caduta libera: in verticale
-  const tc = t - tFree, alt = j.open - 4.3 * tc;                // ~5 minuti sotto vela
+  const tc = t - tFree, alt = j.open - 6.5 * tc;                // apertura ~800 m dal suolo, ~2 minuti sotto vela
   if (alt <= j.ground) return {landed:true, t};
   // sotto vela: restano in un settore stretto (~500 m), girano e scendono verso il prato di atterraggio
   const f = (alt - j.ground) / (j.open - j.ground), a = j.ang + tc * 0.035, r = 0.06 + 0.16 * f;
   const lat0 = j.cLat + (j.lat - j.cLat) * f, lon0 = j.cLon + (j.lon - j.cLon) * f;
   return {lat:lat0 + r * Math.cos(a) / 111.2, lon:lon0 + r * Math.sin(a) / j.kLon, alt, open:true};
 }
-const SVG_FREE = c => `<svg viewBox="0 0 24 24" width="16" height="16"><g fill="${c}"><circle cx="12" cy="6" r="2.6"/><path d="M12 9 3 6.5 2.5 8.5 9 11 8 18 5 22 7 23 11 18.5 12 14 13 18.5 17 23 19 22 16 18 15 11 21.5 8.5 21 6.5Z"/></g></svg>`;
-const SVG_CANOPY = c => `<svg viewBox="0 0 24 24" width="20" height="20"><g fill="${c}" stroke="${c}" stroke-width="1"><path d="M2 10C4 4.5 20 4.5 22 10Z"/><path d="M2.5 10 11 18M21.5 10 13 18M8 9.5 11.4 18M16 9.5 12.6 18" fill="none"/><circle cx="12" cy="19.6" r="1.8" stroke="none"/></g></svg>`;
+// caduta libera: posizione piatta "a pancia in giù" vista dall'alto (braccia piegate in avanti, gambe aperte)
+const SVG_FREE = c => `<svg viewBox="0 0 24 24" width="22" height="22"><g fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
+  `<path d="M9.6 9.8 5 10.2 3.6 6.4"/><path d="M14.4 9.8 19 10.2 20.4 6.4"/>` +
+  `<path d="M10.4 15.4 6.6 17.6 5.4 21.4"/><path d="M13.6 15.4 17.4 17.6 18.6 21.4"/></g>` +
+  `<circle cx="12" cy="6.6" r="2.2" fill="${c}"/><rect x="9.3" y="8.8" width="5.4" height="7.4" rx="2.6" fill="${c}"/></svg>`;
+// vela da paracadutista: rettangolo a cassoni (non la falce del parapendio), fasci di cordini e paracadutista sotto
+const SVG_CANOPY = c => `<svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="2.5" width="18" height="6" rx="1.6" fill="${c}"/>` +
+  `<g stroke="#fff" stroke-width=".9" stroke-opacity=".8"><path d="M6.6 3v5M9.8 3v5M13 3v5M16.2 3v5M19 3v5"/></g>` +
+  `<g stroke="${c}" stroke-width="1"><path d="M4 8.5 11 17M20 8.5 13 17M8.5 8.5 11.5 17M15.5 8.5 12.5 17"/></g>` +
+  `<circle cx="12" cy="18.6" r="1.6" fill="${c}"/><path d="M12 20v2.4" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const JUMP_COL = () => document.documentElement.classList.contains('dark-map') ? '#d28cff' : '#7b1fa2';
 /* replay: i lanci si ricavano dalla traccia dell'aereo (sale oltre 2500 m, poi scende di colpo) */
 const rJumpers = [], rDropSeen = new Set(), rTrackAsked = new Map();
 function findDrops(pts){
@@ -891,14 +900,15 @@ function replayDrops(list){
 function drawDrops(NOW){
   jumpLayer.clearLayers();
   const live = mode === 'live', arr = live ? jumpers : rJumpers;
-  const c = css('--c-other') || '#111';
+  const c = JUMP_COL(), show = map.getZoom() >= 12;               // si vedono solo da vicino (sopra il campo)
   for (let i = arr.length - 1; i >= 0; i--) {
     const p = jumperAt(arr[i], NOW);
     if (!p) continue;
     if (p.landed) { if (live && p.t > 30 * 60) arr.splice(i, 1); continue; }
     const j = arr[i];
+    if (!show) continue;
     const lbl = `<span class="jlbl">${fmtAlt(p.alt)}${j.lead ? ' · stima' : ''}</span>`;
-    L.marker([p.lat, p.lon], {interactive:false, keyboard:false, icon:L.divIcon({className:'jump', html:(p.open ? SVG_CANOPY(c) : SVG_FREE(c)) + lbl, iconSize:[20, 20], iconAnchor:[10, 10]})})
+    L.marker([p.lat, p.lon], {interactive:false, keyboard:false, icon:L.divIcon({className:'', html:'<div class="jmp">' + (p.open ? SVG_CANOPY(c) : SVG_FREE(c)) + lbl + '</div>', iconSize:[20, 20], iconAnchor:[10, 10]})})
       .addTo(jumpLayer);
   }
   if (live && jumpers.length && !jumpTimer) jumpTimer = setInterval(() => { if (mode !== 'live') return; if (!jumpers.length) { clearInterval(jumpTimer); jumpTimer = null; } else drawDrops(Date.now()); }, 1000);
@@ -1767,9 +1777,10 @@ $('tclose').addEventListener('click', () => { thSel = null; $('tcard').hidden = 
 setInterval(() => { detectLocal(); if (!document.hidden) drawThermals(); }, 5000);
 setInterval(() => { if (mode === 'live' && !document.hidden) loadThermals(true); }, 120000);
 map.on('zoomend', drawThermals);
+map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v9.6</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v9.7</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
