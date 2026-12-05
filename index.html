@@ -34,6 +34,11 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
+/* rilievo: nomi delle cime, piccoli, color terra scuro */
+.pk{position:absolute;left:-5px;top:-7px;white-space:nowrap;font:600 11px/1 Barlow;color:#4a3826;display:flex;align-items:center;gap:3px}
+.pk i{font-style:normal;font-size:9px;color:#5c4632}.pk small{font-weight:500;color:#6d5a46;font-size:10px}
+.pk.ps{color:#3b4a5a}.pk.ps i{font-size:11px;color:#3b4a5a}
+.leaflet-layer.shade{mix-blend-mode:multiply}
 /* sul satellite: giallo chiaro su una piccola etichetta scura trasparente (niente alone sfumato) */
 .dark-map .ac .lb{color:#ffe98a;background:rgba(10,14,20,.55);padding:1px 5px;border-radius:4px;top:-10px}
 .dark-map .ac .up{color:#6dff8a}.dark-map .ac .dn{color:#ff7a7a}.dark-map .ac .ago{color:#d8dde2}
@@ -220,7 +225,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (OpenStreetMap / satellite)" title="Tocca per cambiare carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span></button>
+  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (OpenStreetMap / rilievo)" title="Tocca per cambiare carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span></button>
   <div class="pill" id="pill-ogn" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span><span class="lbl">OGN</span> <span id="n-ogn">–</span></div>
   <div class="pill" id="pill-adsb" title="ADS-B / Mode-S"><span class="dot" id="st-adsb"></span><span class="lbl">ADS-B</span> <span id="n-adsb">–</span></div>
 </div>
@@ -275,11 +280,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v10.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v10.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; satellite © Esri, Maxar, Earthstar. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; nomi delle cime © OpenStreetMap (Overpass). Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -337,20 +342,80 @@ map.attributionControl.setPrefix(false).setPosition('bottomright');
 const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
 const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
-  sat:{n:'Satellite', url:ESRI('World_Imagery'), o:{maxZoom:19, maxNativeZoom:18}, att:'Immagini © Esri, Maxar, Earthstar', dark:true, over:ESRI('Reference/World_Boundaries_and_Places')},
+  // rilievo (come la carta del vento): terreno colorato + ombreggiatura fine + nomi di paesi e valli; le cime arrivano da OpenStreetMap
+  rel:{n:'Rilievo', url:ESRI('World_Terrain_Base'), o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri, USGS, NOAA · nomi © Esri, HERE, Garmin, OpenStreetMap',
+       shade:ESRI('Elevation/World_Hillshade'), over:ESRI('Canvas/World_Light_Gray_Reference'), peaks:true},
 };
+if (S.map === 'sat') S.map = 'rel';             // la carta satellitare è stata sostituita dal rilievo
 if (!BASES[S.map]) S.map = 'osm';
-let baseLayer = null, overLayer = null;
+let baseLayer = null, overLayer = null, shadeLayer = null;
+map.createPane('peaks'); map.getPane('peaks').style.zIndex = 380; map.getPane('peaks').style.pointerEvents = 'none';
+const peakLayer = L.layerGroup().addTo(map);
 function setBase(k){
   const b = BASES[k] || BASES.osm; S.map = BASES[k] ? k : 'osm';
-  [baseLayer, overLayer].forEach(l => { if (l) map.removeLayer(l); }); overLayer = null;
+  [baseLayer, overLayer, shadeLayer].forEach(l => { if (l) map.removeLayer(l); }); overLayer = shadeLayer = null;
   baseLayer = L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o)).addTo(map);
-  if (b.over) overLayer = L.tileLayer(b.over, {maxZoom:19, maxNativeZoom:13, opacity:.9}).addTo(map);
+  if (b.shade) shadeLayer = L.tileLayer(b.shade, {maxZoom:19, maxNativeZoom:16, opacity:.4, className:'shade'}).addTo(map);
+  if (b.over) overLayer = L.tileLayer(b.over, {maxZoom:19, maxNativeZoom:16, opacity:.85}).addTo(map);
   document.documentElement.classList.toggle('dark-map', !!b.dark);
+  peaksDraw();
 }
+/* nomi delle cime e dei passi (OpenStreetMap, tramite Overpass): caricati a riquadri di mezzo grado
+   e tenuti nel telefono; si mostrano solo i più alti, senza sovrapporsi.
+   Overpass vuole poche richieste alla volta: si chiedono riquadri di 1 grado, uno dopo l'altro */
+const peakCells = new Map(); let peakQ = Promise.resolve();
+function peakCell(ci, cj){
+  const key = ci + ':' + cj;
+  if (peakCells.has(key)) return peakCells.get(key);
+  let pr;
+  try { const c = JSON.parse(localStorage.getItem('vv-pk-' + key) || 'null'); if (c && Date.now() - c.at < 60 * 86400e3) { pr = Promise.resolve(c.p); pr.done = c.p; } } catch (e) {}
+  if (!pr) {
+    const s_ = ci, w = cj, bb = `${s_},${w},${s_ + 1},${w + 1}`;
+    const q = `[out:json][timeout:25];(node["natural"="peak"]["name"](${bb});node["mountain_pass"="yes"]["name"](${bb}););out;`;
+    pr = peakQ = peakQ.catch(() => {}).then(() => fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q))).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => {
+      const p = (j.elements || []).map(e => { const t = e.tags || {}, ele = parseFloat(String(t.ele || '').replace(',', '.'));
+        return [+e.lat.toFixed(5), +e.lon.toFixed(5), t.name, isFinite(ele) ? Math.round(ele) : 0, t.natural === 'peak' ? 0 : 1]; })
+        .filter(x => x[2] && (x[3] > 0 || x[4]));
+      try { localStorage.setItem('vv-pk-' + key, JSON.stringify({at:Date.now(), p})); } catch (e) {}
+      const me = peakCells.get(key); if (me) me.done = p;
+      setTimeout(peaksDraw, 0);                                     // appena arriva un riquadro si aggiornano i nomi
+      return p;
+    }).catch(() => { peakCells.delete(key); return []; });
+  }
+  peakCells.set(key, pr);
+  return pr;
+}
+let peakSeq = 0;
+async function peaksDraw(){
+  const my = ++peakSeq, z = map.getZoom();
+  if (!BASES[S.map].peaks || z < 9) { peakLayer.clearLayers(); return; }
+  const b = map.getBounds(), cells = [];
+  for (let i = Math.floor(b.getSouth()); i <= Math.floor(b.getNorth()); i++)
+    for (let j = Math.floor(b.getWest()); j <= Math.floor(b.getEast()); j++) cells.push(i + ':' + j);
+  if (cells.length > 9) { peakLayer.clearLayers(); return; }
+  // si disegna subito quel che c'è già; i riquadri mancanti arrivano dopo e ridisegnano
+  const ready = [];
+  for (const c of cells) { const [i, j] = c.split(':').map(Number), pr = peakCell(i, j); if (pr.done) ready.push(pr.done); }
+  await null;
+  const all = ready.flat();
+  if (my !== peakSeq) return;
+  peakLayer.clearLayers();
+  // dal più alto al più basso; un nome solo per riquadro di ~110×40 pixel (i passi valgono come 600 m in meno)
+  const pb = b.pad(0.05), taken = [], W = 110, H = 34;
+  const list = all.filter(x => pb.contains([x[0], x[1]])).sort((a, c) => (c[3] - c[4] * 600) - (a[3] - a[4] * 600));
+  for (const x of list) {
+    const pt = map.latLngToContainerPoint([x[0], x[1]]);
+    if (taken.some(t => Math.abs(t.x - pt.x) < W && Math.abs(t.y - pt.y) < H)) continue;
+    taken.push(pt);
+    const html = `<div class="pk${x[4] ? ' ps' : ''}"><i>${x[4] ? '⌣' : '▲'}</i><span>${esc(x[2])}${x[3] ? ' <small>' + x[3] + '</small>' : ''}</span></div>`;
+    L.marker([x[0], x[1]], {pane:'peaks', interactive:false, keyboard:false, icon:L.divIcon({html, className:'', iconSize:[0, 0]})}).addTo(peakLayer);
+    if (taken.length > 60) break;
+  }
+}
+map.on('moveend', () => peaksDraw());
 setBase(S.map);
 // toccando la scritta VoliAmo si passa da OpenStreetMap a satellite e viceversa
-$('brand').addEventListener('click', () => { setBase(S.map === 'sat' ? 'osm' : 'sat'); save(); render(); if (sel) drawSel(); });
+$('brand').addEventListener('click', () => { setBase(S.map === 'rel' ? 'osm' : 'rel'); save(); render(); if (sel) drawSel(); });
 
 /* ---------- traffico ---------- */
 map.createPane('thermals'); map.getPane('thermals').style.zIndex = 390;
@@ -407,7 +472,7 @@ function svgFor(cat, color, shape){
     heli_large:'<rect x="10.8" y="1.6" width="10.4" height="22.5" rx="5"/><rect x="14.6" y="22.5" width="2.8" height="8.5" rx="1.2"/><rect x="10.8" y="27" width="10.4" height="1.8" rx=".8"/><rect x="17.2" y="29.6" width="4.6" height="1.6" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     glider:'<path d="M16 2.5c1.4 0 1.8 2.5 1.6 5.5l-.7 18h-1.8l-.7-18c-.2-3 .2-5.5 1.6-5.5z"/><path d="M16 10.2l14.6 1.3c.8.1.9 1 .1 1.2L16 14.4 1.3 12.7c-.8-.2-.7-1.1.1-1.2z"/><path d="M10.6 25.1h10.8c.6 0 .6 1.5 0 1.5H10.6c-.6 0-.6-1.5 0-1.5z"/>',
     power:'<path d="M11.4 1.8h9.2v1.4h-9.2z"/><path d="M16 3c1.6 0 2.1 2 2.1 4.2l-.6 16.8h-3l-.6-16.8C13.9 5 14.4 3 16 3z"/><rect x="1" y="10" width="30" height="5" rx="1.2"/><rect x="9" y="22.8" width="14" height="3.8" rx="1"/>',
-    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v10.6l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
+    jet:'<path d="M16 1.5c1.2 0 1.8 1.6 1.8 3.4v10.8l12.4 7v2.3l-12.4-3.6v6.6l3.4 2.6v1.9L16 27.7l-5.2 1.4v-1.9l3.4-2.6v-6.6L1.8 21.6v-2.3l12.4-7V4.9c0-1.8.6-3.4 1.8-3.4z"/><rect x="7.6" y="15.2" width="2.2" height="4.4" rx="1"/><rect x="22.2" y="15.2" width="2.2" height="4.4" rx="1"/>',
     heli:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     para:'<path d="M1.8 12.6C4.8 6 10 2.8 16 2.8s11.2 3.2 14.2 9.8l-4.4 2.2C23.4 10.6 20.2 9 16 9s-7.4 1.6-9.8 5.8z"/><path d="M6.4 14.4 15 24.6M25.6 14.4 17 24.6M11.4 10.6 15.4 24.6M20.6 10.6 16.6 24.6" stroke-width="1.5" fill="none"/><circle cx="16" cy="26" r="3"/>',
     hang:'<path d="M16 3.5 31 20.2c.4.5.1 1.2-.6 1.1L16 17.6 1.6 21.3c-.7.1-1-.6-.6-1.1z"/><path d="M15.4 4.5h1.2v13.6h-1.2z" fill="#fff" fill-opacity=".55"/><path d="M8 14.4h16v1.1H8z" fill="#fff" fill-opacity=".55"/><circle cx="16" cy="23.6" r="2.5"/>',
@@ -662,7 +727,8 @@ function predict(v, now){
 let zooming = false, lastFrame = 0;
 function frame(ts){
   requestAnimationFrame(frame);
-  if (mode !== 'live' || zooming || document.hidden || ts - lastFrame < 40) return;
+  if (zooming || document.hidden || ts - lastFrame < 40) return;
+  if (mode !== 'live') { lastFrame = ts; if (playTimer) replayFrame(); return; }
   const dt = lastFrame ? Math.min(0.5, (ts - lastFrame) / 1000) : 0.04; lastFrame = ts;
   const k = 1 - Math.exp(-dt / 0.35), now = Date.now();
   for (const m of marks.values()) {
@@ -683,6 +749,29 @@ function frame(ts){
   for (const r of ropes) r.line.setLatLngs([[r.a.la, r.a.lo], [r.b.la, r.b.lo]]);
 }
 requestAnimationFrame(frame);
+/* REPLAY fluido: ogni velivolo ha il suo percorso (punti con l'ora); la posizione si calcola
+   fra il punto prima e quello dopo, a ogni fotogramma, mentre l'orologio del replay scorre */
+function interpAt(path, s){
+  let i = -1;
+  for (let k = 0; k < path.length; k++) { if (path[k][0] <= s) i = k; else break; }
+  if (i < 0) return path[0];
+  const p = path[i], q = path[i + 1];
+  if (!q || q[0] - p[0] > path.gap || q[0] <= p[0]) return p;          // buco nei dati: resta fermo all'ultimo punto
+  const f = (s - p[0]) / (q[0] - p[0]);
+  const dh = isFinite(p[4]) && isFinite(q[4]) ? (((q[4] - p[4]) % 360) + 540) % 360 - 180 : 0;
+  return [s, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f, isFinite(p[4]) ? (p[4] + dh * f + 360) % 360 : p[4]];
+}
+let tickAt = 0;
+// l'ora del replay "fra un passo e l'altro" (la barra avanza 4 volte al secondo, le icone 25)
+const replayClock = () => playTimer && mode === 'replay' && !dragT ? replayT + Math.min(speed / 4, speed * (performance.now() - tickAt) / 1000) : replayT;
+function replayFrame(){
+  const tc = replayClock();
+  for (const m of marks.values()) {
+    if (!m.v || !m.v.path) continue;
+    const p = interpAt(m.v.path, tc); m.la = p[1]; m.lo = p[2]; m.mk.setLatLng([m.la, m.lo]);
+  }
+  for (const r of ropes) r.line.setLatLngs([[r.a.la, r.a.lo], [r.b.la, r.b.lo]]);
+}
 /* "aliante" che va piano: un aliante vola almeno a 65–70 km/h; se per un paio di minuti la velocità
    resta sotto i 55 km/h (anche col vento contro) e il registro non dice che modello è, è un parapendio. */
 const spdHist = new Map();
@@ -790,7 +879,7 @@ function render(){
     const html = `<div class="ac ${sz}${lost ? ' lost' : ''}${gnd && !al ? ' gnd' : ''}${al ? ' al' + al.lvl : ''}"><div style="transform:rotate(${rot}deg)">${svgFor(cat, color, shapeOf(v, cat))}</div>` +
       (!S.labels || z <= 8 ? '' : z <= 10 ? `<span class="lb">${fmtAlt(v.alt)}</span>`
         : `<span class="lb">${v.model || v.cn || v.call ? esc([v.model, v.cn || v.call].filter(Boolean).join(' ')) + ' · ' : ''}${fmtAlt(v.alt)}${al && al.dz != null ? ` <b>${al.dz >= 0 ? '+' : '−'}${Math.abs(Math.round(al.dz / 10) * 10)}</b>` : ''}${lost ? ` <span class="ago">· ${ago(NOW - v.seenAt)}</span>` : isFinite(v.vz) && Math.abs(v.vz) >= 0.3 ? ` <span class="${v.vz > 0 ? 'up' : 'dn'}">${v.vz > 0 ? '▲' : '▼'}${Math.abs(v.vz).toFixed(1)}</span>` : ''}</span>`) + '</div>';
-    const [lat, lon] = predict(v, NOW);
+    const [lat, lon] = mode !== 'live' && v.path ? interpAt(v.path, replayClock()).slice(1, 3) : predict(v, NOW);
     seen.add(v.id);
     let m = marks.get(v.id);
     if (!m) {
@@ -1320,25 +1409,39 @@ async function loadAt(sec){
   try {
     let list;
     if (minuteOK) {
-      const m0 = Math.floor(sec / 60) * 60, d = await getMinute(m0);
-      if (sec - m0 > 45) getMinute(m0 + 60).catch(() => {});   // prepara il minuto dopo
+      // il minuto chiesto, quello prima e quello dopo: servono per passare da un punto al successivo senza scatti
+      const m0 = Math.floor(sec / 60) * 60, n = nowS();
+      const opt = m => m < n - 1 ? getMinute(m).catch(() => null) : Promise.resolve(null);
+      const [d0, d, d2] = await Promise.all([minCache.has(m0 - 60) ? opt(m0 - 60) : null, getMinute(m0), opt(m0 + 60)]);
+      if (sec - m0 > 40 && m0 + 120 < n) getMinute(m0 + 120).catch(() => {});   // prepara il minuto dopo ancora
       const byKey = new Map();
       // se per quel minuto ci sono le posizioni al secondo (OGN, Alpi), la fotografia OGN al minuto non serve:
       // è vecchia fino a 59 s e in più contiene gli stessi velivoli senza codice ("x…"), che diventavano doppioni
-      const hasTrk = (d.trk || []).length > 0;
-      for (const r of (d.snap?.ac || [])) { if (hasTrk && r[2] === 'o') continue; const v = fromRec(r, d.snap.t); if (v) byKey.set(v.hex || v.id, v); }
-      for (const [hex, pts] of (d.trk || [])) {                // posizioni al secondo (Alpi)
-        let p = null; for (const q of pts) { if (d.m0 + q[0] <= sec) p = q; else break; }
-        if (!p) p = pts[0];
-        const v = fromRec(['o' + hex, hex, 'o', p[1], p[2], p[3], p[4], p[5], p[6], OGN_T[p[7]] || bySpeed(p[5], p[3]), '', ''], d.m0 + p[0]);
-        if (v) byKey.set(hex, v);
+      const hasTrk = dd => (dd?.trk || []).length > 0;
+      const abs = (dd, pts) => pts.map(q => [dd.m0 + q[0], q[1], q[2], q[3], q[4], q]);
+      const pathsOf = (dd, key) => new Map((dd?.[key] || []).map(([hex, pts]) => [hex, abs(dd, pts)]));
+      const snapOf = dd => { const mm = new Map(); if (dd?.snap) for (const r of dd.snap.ac || []) { if (hasTrk(dd) && r[2] === 'o') continue; mm.set(r[1] || r[0], [dd.snap.t, r[3], r[4], r[5], r[6]]); } return mm; };
+      const s0 = snapOf(d0), s2 = snapOf(d2);
+      for (const r of (d.snap?.ac || [])) {
+        if (hasTrk(d) && r[2] === 'o') continue;
+        const k = r[1] || r[0], path = [s0.get(k), [d.snap.t, r[3], r[4], r[5], r[6]], s2.get(k)].filter(Boolean);
+        path.gap = 130;
+        const p = interpAt(path, sec), rr = r.slice(); rr[3] = p[1]; rr[4] = p[2]; rr[5] = p[3]; if (isFinite(p[4])) rr[6] = p[4];
+        const v = fromRec(rr, path.length > 1 ? p[0] : d.snap.t); if (v) { v.path = path; byKey.set(v.hex || v.id, v); }
       }
-      for (const [hex, pts, meta] of (d.trka || [])) {         // ADS-B ogni 4 secondi
-        let p = null; for (const q of pts) { if (d.m0 + q[0] <= sec) p = q; else break; }
-        if (!p) p = pts[0];
-        const [c, m, reg, call] = meta || [];
-        const v = fromRec(['a' + hex.toLowerCase(), hex, 'a', p[1], p[2], p[3], p[4], p[5], p[6], c || bySpeed(p[5], p[3]), m || '', reg || '', call || ''], d.m0 + p[0]);
-        if (v) byKey.set(hex, v);
+      for (const [key, gap, mk] of [['trk', 90, (hex, q, meta) => ['o' + hex, hex, 'o', q[1], q[2], q[3], q[4], q[5], q[6], OGN_T[q[7]] || bySpeed(q[5], q[3]), '', '']],
+                                     ['trka', 60, (hex, q, meta) => { const [c, m, reg, call] = meta || []; return ['a' + hex.toLowerCase(), hex, 'a', q[1], q[2], q[3], q[4], q[5], q[6], c || bySpeed(q[5], q[3]), m || '', reg || '', call || '']; }]]) {
+        const before = pathsOf(d0, key), after = pathsOf(d2, key);
+        for (const [hex, pts, meta] of (d[key] || [])) {
+          const path = [...(before.get(hex) || []).slice(-3), ...abs(d, pts), ...(after.get(hex) || [])];
+          path.gap = gap;
+          // dati grezzi (velocità, salita, tipo) dell'ultimo punto già passato; posizione, quota e rotta interpolate
+          let raw = null; for (const x of path) { if (x[0] <= sec) raw = x; else break; }
+          if (!raw) raw = path.find(x => x[0] >= d.m0) || path[0];
+          const p = interpAt(path, sec), r = mk(hex, raw[5], meta);
+          r[3] = p[1]; r[4] = p[2]; r[5] = p[3]; if (isFinite(p[4])) r[6] = p[4];
+          const v = fromRec(r, p[0]); if (v) { v.path = path; byKey.set(hex, v); }
+        }
       }
       list = [...byKey.values()];
     } else {
@@ -1372,7 +1475,7 @@ $('bplay').addEventListener('click', () => {
     if (dragT) return;                                              // mentre tieni il dito sulla barra non la si tocca
     t = (mode === 'replay' && replayT ? replayT : t) + speed / 4;
     if (t >= nowS() - 2) return goLive();
-    setT(t, true);
+    tickAt = performance.now(); setT(t, true);
   }, 250);
 });
 let dragT = false;
@@ -1846,7 +1949,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v10.6</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v10.8</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
