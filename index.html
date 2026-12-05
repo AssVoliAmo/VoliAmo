@@ -39,8 +39,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .pk i{font-style:normal;font-size:9px;color:#5c4632}.pk small{font-weight:500;color:#6d5a46;font-size:10px}
 .pk.ps{color:#3b4a5a}.pk.ps i{font-size:11px;color:#3b4a5a}
 .leaflet-layer.shade{mix-blend-mode:multiply}
-/* rilievo grigio con una leggera tinta azzurro-verde, come la pagina del vento */
-.leaflet-layer.tint{filter:sepia(.3) hue-rotate(150deg) saturate(1.2) brightness(1.03)}
+
 /* sul satellite: giallo chiaro su una piccola etichetta scura trasparente (niente alone sfumato) */
 .dark-map .ac .lb{color:#ffe98a;background:rgba(10,14,20,.55);padding:1px 5px;border-radius:4px;top:-10px}
 .dark-map .ac .up{color:#6dff8a}.dark-map .ac .dn{color:#ff7a7a}.dark-map .ac .ago{color:#d8dde2}
@@ -282,7 +281,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -345,19 +344,52 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   // rilievo: la stessa identica carta della pagina Vento (Esri World Hillshade), con sopra i nomi; le cime arrivano da OpenStreetMap
-  rel:{n:'Rilievo', url:ESRI('Elevation/World_Hillshade'), o:{maxZoom:19, maxNativeZoom:16, className:'tint'}, att:'Rilievo © Esri, USGS, NOAA · nomi © Esri, HERE, Garmin, OpenStreetMap',
-       over:ESRI('Canvas/World_Light_Gray_Reference'), peaks:true},
+  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri, USGS, NOAA · quote Terrarium/AWS (SRTM) · nomi © Esri, HERE, Garmin, OpenStreetMap',
+       shade:ESRI('Elevation/World_Hillshade'), over:ESRI('Canvas/World_Light_Gray_Reference'), peaks:true},
 };
 if (S.map === 'sat') S.map = 'rel';             // la carta satellitare è stata sostituita dal rilievo
 if (!BASES[S.map]) S.map = 'osm';
 let baseLayer = null, overLayer = null, shadeLayer = null;
+/* colori secondo la quota (dalle quote del terreno Terrarium/SRTM): fondovalle verde, versanti verde chiaro e beige,
+   roccia bruno-grigia, cime bianche; sopra si stende l'ombreggiatura del rilievo (World Hillshade) */
+const HYPSO = [[0,[150,200,140]], [350,[163,207,145]], [700,[192,216,152]], [1100,[220,222,163]], [1500,[230,214,170]],
+               [1900,[219,196,163]], [2300,[204,186,170]], [2700,[214,210,206]], [3100,[238,240,243]], [4000,[252,253,255]]];
+const hypLUT = new Uint8ClampedArray(4500 * 3);
+for (let e = 0; e < 4500; e++) {
+  let i = 1; while (i < HYPSO.length - 1 && e > HYPSO[i][0]) i++;
+  const [e0, c0] = HYPSO[i - 1], [e1, c1] = HYPSO[i], k = Math.max(0, Math.min(1, (e - e0) / (e1 - e0)));
+  for (let j = 0; j < 3; j++) hypLUT[e * 3 + j] = c0[j] + (c1[j] - c0[j]) * k;
+}
+const Hypso = L.GridLayer.extend({
+  createTile(c, done){
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, 256, 256), p = d.data;
+        for (let i = 0; i < p.length; i += 4) {
+          const e = p[i] * 256 + p[i + 1] + p[i + 2] / 256 - 32768;
+          if (e < -1) { p[i] = 170; p[i + 1] = 205; p[i + 2] = 230; }          // mare
+          else { const k = Math.min(4499, Math.max(0, Math.round(e))) * 3; p[i] = hypLUT[k]; p[i + 1] = hypLUT[k + 1]; p[i + 2] = hypLUT[k + 2]; }
+          p[i + 3] = 255;
+        }
+        g.putImageData(d, 0, 0);
+      } catch (e) {}
+      done(null, cv);
+    };
+    img.onerror = () => done(null, cv);
+    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${c.z}/${c.x}/${c.y}.png`;
+    return cv;
+  }
+});
 map.createPane('peaks'); map.getPane('peaks').style.zIndex = 380; map.getPane('peaks').style.pointerEvents = 'none';
 const peakLayer = L.layerGroup().addTo(map);
 function setBase(k){
   const b = BASES[k] || BASES.osm; S.map = BASES[k] ? k : 'osm';
   [baseLayer, overLayer, shadeLayer].forEach(l => { if (l) map.removeLayer(l); }); overLayer = shadeLayer = null;
-  baseLayer = L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o)).addTo(map);
-  if (b.shade) shadeLayer = L.tileLayer(b.shade, {maxZoom:19, maxNativeZoom:16, opacity:.4, className:'shade'}).addTo(map);
+  baseLayer = (b.hypso ? new Hypso(Object.assign({attribution:b.att}, b.o)) : L.tileLayer(b.url, Object.assign({attribution:b.att, opacity:1}, b.o))).addTo(map);
+  if (b.shade) shadeLayer = L.tileLayer(b.shade, {maxZoom:19, maxNativeZoom:16, opacity:.85, className:'shade'}).addTo(map);
   if (b.over) overLayer = L.tileLayer(b.over, {maxZoom:19, maxNativeZoom:16, opacity:.85}).addTo(map);
   document.documentElement.classList.toggle('dark-map', !!b.dark);
   peaksDraw();
@@ -1951,7 +1983,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.2</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.3</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
