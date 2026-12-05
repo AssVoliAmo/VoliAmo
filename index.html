@@ -269,7 +269,6 @@ table.w th:first-child,table.w td:first-child{text-align:left}
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
       <input type="range" id="trange" min="0" max="1000" step="1" value="1000" aria-label="Tempo: trascina a sinistra per tornare indietro (fino a 24 ore), tutto a destra è il live">
       <button class="tl live" id="tlabel" type="button" aria-label="Scegli giorno e ora">LIVE</button>
-      <button class="play" id="bevery" type="button" aria-label="Aggiornamento ogni" title="Aggiornamento dei dati: tocca per cambiare">1 s</button>
       <button class="play" id="baltb" type="button" aria-label="Filtro di quota">⇕</button>
     </div>
   </section>
@@ -284,11 +283,11 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass). Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
@@ -401,6 +400,13 @@ function setBase(k){
    e tenuti nel telefono; si mostrano solo i più alti, senza sovrapporsi.
    Overpass vuole poche richieste alla volta: si chiedono riquadri di 1 grado, uno dopo l'altro */
 const peakCells = new Map(); let peakQ = Promise.resolve(), peakRetry = null;
+/* nomi già pronti, nello stesso sito (nomi.json): cime svizzere sopra i 1000 m (OpenStreetMap) e paesi
+   di Svizzera e Nord Italia (GeoNames). Arrivano subito e sempre; Overpass aggiunge il resto (es. cime italiane) */
+let nomiFissi = null, nomiPr = null;
+function loadNomi(){
+  if (!nomiPr) nomiPr = fetch('nomi.json').then(r => r.ok ? r.json() : []).catch(() => []).then(d => { nomiFissi = d; peaksDraw(); });
+  return nomiPr;
+}
 // tre server Overpass: se uno è occupato o lento si prova il successivo
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 async function overpass(q){
@@ -450,15 +456,17 @@ async function peaksDraw(){
     for (let j = Math.floor(b.getWest() * 2); j <= Math.floor(b.getEast() * 2); j++) cells.push(i + ':' + j);
   if (cells.length > 24) { peakLayer.clearLayers(); return; }
   // si disegna subito quel che c'è già; i riquadri mancanti arrivano dopo e ridisegnano
-  const ready = [];
+  if (!nomiFissi) loadNomi();
+  const ready = [nomiFissi || []];
   for (const c of cells) { const [i, j] = c.split(':').map(Number), pr = peakCell(i, j); if (pr.done) ready.push(pr.done); }
   await null;
-  const all = ready.flat();
+  // stesso nome nello stesso punto (dai nomi fissi e da Overpass): uno solo
+  const seenNm = new Set(), all = ready.flat().filter(x => { const k = x[2] + '|' + Math.round(x[0] * 50) + '|' + Math.round(x[1] * 50); if (seenNm.has(k)) return false; seenNm.add(k); return true; });
   if (my !== peakSeq) return;
   peakLayer.clearLayers();
   // dal più importante; un nome solo per riquadro di ~105×28 pixel, così non si sovrappongono
   const pb = b.pad(0.05), taken = [], W = 105, H = 28;
-  const list = all.filter(x => pb.contains([x[0], x[1]])).sort((a, c) => nmRank(c) - nmRank(a));
+  const list = all.filter(x => x[0] > pb.getSouth() && x[0] < pb.getNorth() && x[1] > pb.getWest() && x[1] < pb.getEast()).sort((a, c) => nmRank(c) - nmRank(a));
   for (const x of list) {
     const pt = map.latLngToContainerPoint([x[0], x[1]]);
     if (taken.some(t => Math.abs(t.x - pt.x) < W && Math.abs(t.y - pt.y) < H)) continue;
@@ -1618,16 +1626,11 @@ map.on('zoomend', () => { zooming = false; render(); });
 setInterval(() => { if (mode === 'live' && !document.hidden) render(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) streamClose(); else if (mode === 'live') { tick(); streamOpen(); } });
 $('altmax').addEventListener('input', e => { S.altmax = +e.target.value; altLbl(); render(); save(); });
-// aggiornamento dei dati: 1 s di base; il bottone in basso cambia 1 → 2 → 3 → 5 → 10 s
-const EVERY = [1, 2, 3, 5, 10];
-if (!S.every6) { S.every = 1; S.every6 = true; }   // dalla v6.0 si parte da 1 secondo
-if (!EVERY.includes(S.every)) S.every = 1;
+// aggiornamento dei dati: sempre ogni secondo (il bottone per cambiarlo è stato tolto)
+S.every = 1;
 S.unit = 'm';
 let timer = null;
 const restart = () => { clearInterval(timer); timer = setInterval(tick, S.every * 1000); tick(); };
-const everyLbl = () => { $('bevery').textContent = S.every + ' s'; };
-everyLbl();
-$('bevery').addEventListener('click', () => { S.every = EVERY[(EVERY.indexOf(S.every) + 1) % EVERY.length]; everyLbl(); save(); restart(); });
 /* ---------- Localizzami: la carta ti segue; se la sposti torna da te dopo 10 secondi ---------- */
 let follow = false, watchId = null, meAcc = null, lastUser = 0, wakeLock = null;
 const BACK_MS = 10000;
@@ -2006,7 +2009,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.4</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.5</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
