@@ -39,8 +39,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .pk i{font-style:normal;font-size:10px;color:#000}.pk small{font-weight:500;color:#000;font-size:11px}
 .pk.ps i{font-size:12px}
 /* nomi di città e paesi, neri, centrati sul punto */
-.nm{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#000;font:500 12px/1 Barlow}
-.nm.nm2{font:700 15px/1 Barlow;letter-spacing:.3px}.nm.nm3{font:600 13px/1 Barlow}
+.plnm{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#000;font:500 12px/1 Barlow}
+.plnm.pl2{font:700 15px/1 Barlow;letter-spacing:.3px}.plnm.pl3{font:600 13px/1 Barlow}
 .leaflet-layer.shade{mix-blend-mode:multiply}
 
 /* sul satellite: giallo chiaro su una piccola etichetta scura trasparente (niente alone sfumato) */
@@ -283,7 +283,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.7</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -472,7 +472,7 @@ async function peaksDraw(){
     const pt = map.latLngToContainerPoint([x[0], x[1]]);
     if (taken.some(t => Math.abs(t.x - pt.x) < W && Math.abs(t.y - pt.y) < H)) continue;
     taken.push(pt);
-    const html = x[4] >= 2 ? `<div class="nm nm${x[4]}">${esc(x[2])}</div>`
+    const html = x[4] >= 2 ? `<div class="plnm pl${x[4]}">${esc(x[2])}</div>`
       : `<div class="pk${x[4] ? ' ps' : ''}"><i>${x[4] ? '⌣' : '▲'}</i><span>${esc(x[2])}${x[3] ? ' <small>' + x[3] + '</small>' : ''}</span></div>`;
     L.marker([x[0], x[1]], {pane:'peaks', interactive:false, keyboard:false, icon:L.divIcon({html, className:'', iconSize:[0, 0]})}).addTo(peakLayer);
     if (taken.length > 50) break;
@@ -652,11 +652,15 @@ async function loadADSB(c, radKm){
   const url = proxyBase() ? `${proxyBase()}/adsb?lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}&dist=${nm}` : `https://api.adsb.lol/v2/lat/${p}`;
   return parseADSB(await getJSONorText(url));
 }
+// dati impossibili (spesso posizioni MLAT calcolate male): quota oltre 20 km, salita oltre 45 m/s,
+// velocità oltre 1300 km/h, oppure oltre 700 km/h sotto i 3000 m
+const junk = (altM, vz, kmh) => altM > 20000 || Math.abs(vz || 0) > 45 || kmh > 1300 || (kmh > 700 && altM < 3000);
 function parseADSB(d){
   let n = 0;
   for (const a of (d.ac || d.aircraft || [])) {
     if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
     const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
+    if (junk(ft * 0.3048, typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : 0, (a.gs || 0) * 1.852)) continue;
     const catCode = a.category || '';
     const gsK = (a.gs || 0) * 1.852, altM = ft * 0.3048, tp = String(a.t || '').toUpperCase();
     const base = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
@@ -1231,8 +1235,8 @@ function selRefresh(){
   if (mode !== 'live' && v && isFinite(v.lat) && (!out.length || out[out.length - 1][0] < ref)) out.push([ref, v.lat, v.lon, v.alt]);
   // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti o dopo un salto impossibile
   // (stesso codice usato da un altro velivolo): velocità o salita fuori dalla portata di quel tipo
-  const vmax = {para:130, hang:150, glider:380, heli:420, drone:250, power:650}[v.cat] || 1300;
-  const climb = {para:15, hang:15, glider:25, heli:20, drone:15, power:30, tow:30, jet:60}[v.cat] || 60;   // m/s di salita/discesa possibili
+  const vmax = {para:130, hang:150, glider:380, heli:420, drone:250, power:650, jet:1050}[v.cat] || 1050;
+  const climb = {para:15, hang:15, glider:25, heli:20, drone:15, power:30, tow:30, jet:35}[v.cat] || 35;   // m/s di salita/discesa possibili
   // si parte dalla posizione attuale e si va indietro: un punto entra solo se è raggiungibile dal precedente tenuto,
   // così i punti di un altro velivolo con lo stesso codice vengono scartati e il resto del volo resta
   const keep = [];
@@ -1417,6 +1421,7 @@ new ResizeObserver(() => { if (sel) drawBaro(); }).observe($('bfig'));
 let histOK = false, playTimer = null, histTimer = null;
 function fromRec(r, t){
   const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg, call] = r;
+  if (junk(alt, vz, spd)) return null;
   let info = null;
   if (s === 'o') { if (!isHex(hex) && !/^x/.test(id)) return null; info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
   const ok = !info || info.identified;
@@ -1490,7 +1495,8 @@ async function loadAt(sec){
       const s0 = snapOf(d0), s2 = snapOf(d2);
       for (const r of (d.snap?.ac || [])) {
         if (hasTrk(d) && r[2] === 'o') continue;
-        const k = r[1] || r[0], path = [s0.get(k), [d.snap.t, r[3], r[4], r[5], r[6]], s2.get(k)].filter(Boolean);
+        // senza codice ("x…") il numero cambia ogni minuto: non si può collegare al minuto prima o dopo
+        const k = r[1] || r[0], path = r[1] ? [s0.get(k), [d.snap.t, r[3], r[4], r[5], r[6]], s2.get(k)].filter(Boolean) : [[d.snap.t, r[3], r[4], r[5], r[6]]];
         path.gap = 130;
         const p = interpAt(path, sec), rr = r.slice(); rr[3] = p[1]; rr[4] = p[2]; rr[5] = p[3]; if (isFinite(p[4])) rr[6] = p[4];
         const v = fromRec(rr, path.length > 1 ? p[0] : d.snap.t); if (v) { v.path = path; byKey.set(v.hex || v.id, v); }
@@ -2084,7 +2090,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.6</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.7</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
