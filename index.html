@@ -283,7 +283,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.7</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -500,7 +500,8 @@ const SHAPE_RX = [
   ['heli_long',  /^(A109|A119|A169|A139|A189|A149)$|AGUSTA|\bAW ?1\d\d|\bA ?109|KOALA|KOPTER|\bAW ?09/],
   ['heli_large', /^(AS32|AS3B|EC25|EC75|NH90|S92|S61|MI8|MI17|EH10|H215)$|PUMA|AS ?332|\bH ?2[12]5|EC ?225|NH ?90|S-?92|MI-?(8|17)|AW ?101/],
   ['heli_med',   /^(EC35|EC45|BK17|AS55|AS65|B429|B427|EC55|EC60|H160)$|EC ?1[34]5|\bH ?1[346]5\b|BK ?117|AS ?355|AS ?365|DAUPHIN|BELL ?42[79]/],
-  ['fighter',    /^(F18|F18H|F18S|F5|F35|EUFI|RFAL|F16|F15|M346|L39|HAWK|T38|GRIF)$|F\/?A-?18|HORNET|TIGER|F-?35|EUROFIGHTER|RAFALE|GRIPEN/],
+  // caccia e addestratori a getto (M-345 e M-346 italiani, Hawk, Alpha Jet, Tornado, Mirage, Gripen…)
+  ['fighter',    /^(F18|F18H|F18S|F5|F5E|F5T|F35|EUFI|RFAL|F16|F15|F15E|F22|F14|F4|M345|M346|M339|MB39|L39|L159|HAWK|T7|T38|T45|AJET|GRIF|JAS39|TOR|M2K|MIR2|MIR4|A4|AMX|SU27|SU30|SU35|MG29|K8|T50|HJT|YAK1|YK30)$|F\/?A-?18|HORNET|TIGER|F-?35|EUROFIGHTER|TYPHOON|RAFALE|GRIPEN|MB-?339|M-?34[56]|ALPHA ?JET|TORNADO|MIRAGE/],
   ['quad',       /^(A38\d|B74\d|B74[A-Z]|A34\d|A124|C17)$/],
   ['wide',       /^(A30\d|A310|A33\d|A35\d|A35K|B76\d|B77\d|B77[LW]|B78\d|B78X|MD11|DC10|IL96|A400)$/],
   ['bizjet',     /^(C25[ABCM]|C5[0-9][0-9A-Z]|C68A|C700|C750|PC24|GLF\d|GL[57]T|GLEX|CL[36]\d|E5[05]P|E545|E550|FA\d[0-9X]|F2TH|F900|LJ\d\d|H25B|HDJT|PRM1|SF50|EA50|BE40|G280|ASTR|GALX)$|CITATION|PC-?24|FALCON|CHALLENGER|LEARJET|PHENOM/],
@@ -517,6 +518,7 @@ const swissMil = (hex, reg) => /^4B7F[0-9A-F]{2}$/i.test(hex || '') || /^[JATVUR
 function shapeOf(v, cat){
   if (!['heli','power','jet'].includes(cat)) return cat;   // il traino resta con la corda
   const m = String(v.model || v.type || '').toUpperCase().trim();
+  if (!m && v.mil && cat === 'jet') return 'fighter';      // militare a getto senza modello noto: quasi sempre un caccia
   if (m) for (const [k, rx] of SHAPE_RX) {
     const isHeli = k.startsWith('heli');
     if ((cat === 'heli') !== isHeli) continue;
@@ -531,7 +533,7 @@ function svgFor(cat, color, shape){
     bizjet:'<path d="M16 1.5c1.3 0 1.9 1.8 1.9 3.8v19.2l-1.9 2.5-1.9-2.5V5.3c0-2 .6-3.8 1.9-3.8z"/><path d="M14.4 11.5 2.2 19.2v1.6l12.2-3.4zM17.6 11.5l12.2 7.7v1.6l-12.2-3.4z"/><rect x="11.3" y="19" width="2.8" height="6" rx="1.3"/><rect x="17.9" y="19" width="2.8" height="6" rx="1.3"/><path d="M16 25.4 21.5 27.8v1.6H10.5v-1.6z"/>',
     wide:'<path d="M16 .8c1.7 0 2.5 2 2.5 4.2v6.6l13 7.6v2.6l-13-3.6v7l3.6 2.6v2L16 28.6l-6.1 1.2v-2l3.6-2.6v-7L.5 21.8v-2.6l13-7.6V5c0-2.2.8-4.2 2.5-4.2z"/><rect x="6.4" y="15.6" width="3" height="5.4" rx="1.4"/><rect x="22.6" y="15.6" width="3" height="5.4" rx="1.4"/>',
     quad:'<path d="M16 .8c1.7 0 2.5 2 2.5 4.2v6.6l13 7.6v2.6l-13-3.6v7l3.6 2.6v2L16 28.6l-6.1 1.2v-2l3.6-2.6v-7L.5 21.8v-2.6l13-7.6V5c0-2.2.8-4.2 2.5-4.2z"/><rect x="8.6" y="14.4" width="2.4" height="4.6" rx="1.1"/><rect x="21" y="14.4" width="2.4" height="4.6" rx="1.1"/><rect x="3.8" y="17.4" width="2.4" height="4.6" rx="1.1"/><rect x="25.8" y="17.4" width="2.4" height="4.6" rx="1.1"/>',
-    fighter:'<path d="M16 .8c1 0 1.6 2.4 1.7 5l.3 4.4 7.8 7.2v2.4l-7.6-2.2.2 5.2 4.4 3.4v2l-6.8-1.4-6.8 1.4v-2l4.4-3.4.2-5.2-7.6 2.2v-2.4l7.8-7.2.3-4.4c.1-2.6.7-5 1.7-5z"/><path d="M13.4 21.6l-1.6-3.6M18.6 21.6l1.6-3.6" stroke-width="1.2"/>',
+    fighter:'<path d="M16 .6 17.2 4.6 17.9 9.5V27L16 30.2 14.1 27V9.5L14.8 4.6z"/><path d="M17.7 9.4 19.4 13.4 30 20v2.3l-12.2-1.6zM14.3 9.4 12.6 13.4 2 20v2.3l12.2-1.6zM17.8 24.2l6 4.2v1.8l-6-1.2zM14.2 24.2l-6 4.2v1.8l6-1.2z"/><path d="M18.7 20.6 20.3 26.4M13.3 20.6 11.7 26.4" stroke-width="1.3" fill="none"/>',
     heli_small:'<ellipse cx="16" cy="13.6" rx="4.6" ry="6.4"/><rect x="15.1" y="18.5" width="1.8" height="11.5" rx=".8"/><rect x="11.8" y="24.6" width="8.4" height="1.5" rx=".7"/><rect x="16.6" y="28.6" width="3.8" height="1.5" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(30 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(150 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(270 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     heli_med:'<ellipse cx="16" cy="13.8" rx="4.8" ry="7.8"/><rect x="14.9" y="20" width="2.2" height="9" rx="1"/><rect x="11" y="24.4" width="10" height="1.6" rx=".8"/><circle cx="16" cy="29.4" r="2.3"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
     heli_long:'<path d="M16 2c2.3 0 3.6 2.3 3.7 5.1l.2 13.2c0 1.8-1.6 3-3.9 3s-3.9-1.2-3.9-3l.2-13.2C12.4 4.3 13.7 2 16 2z"/><rect x="10.3" y="13.5" width="2.8" height="6" rx="1.2"/><rect x="18.9" y="13.5" width="2.8" height="6" rx="1.2"/><rect x="15.1" y="22" width="1.8" height="9.5" rx=".8"/><rect x="11.8" y="27" width="8.4" height="1.4" rx=".7"/><rect x="16.8" y="30" width="4" height="1.4" rx=".7"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(45 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(135 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(225 16 13.5)"/><rect x="15.35" y="0" width="1.3" height="13.5" rx="0.65" fill-opacity=".8" transform="rotate(315 16 13.5)"/><circle cx="16" cy="13.5" r="1.6"/>',
@@ -654,13 +656,14 @@ async function loadADSB(c, radKm){
 }
 // dati impossibili (spesso posizioni MLAT calcolate male): quota oltre 20 km, salita oltre 45 m/s,
 // velocità oltre 1300 km/h, oppure oltre 700 km/h sotto i 3000 m
-const junk = (altM, vz, kmh) => altM > 20000 || Math.abs(vz || 0) > 45 || kmh > 1300 || (kmh > 700 && altM < 3000);
+// (i militari possono volare veloci anche bassi: per loro vale solo il limite dei 1300 km/h)
+const junk = (altM, vz, kmh, mil) => altM > 20000 || Math.abs(vz || 0) > (mil ? 120 : 45) || kmh > 1300 || (!mil && kmh > 700 && altM < 3000);
 function parseADSB(d){
   let n = 0;
   for (const a of (d.ac || d.aircraft || [])) {
     if (!isFinite(a.lat) || !isFinite(a.lon)) continue;
     const ft = typeof a.alt_baro === 'number' ? a.alt_baro : (typeof a.alt_geom === 'number' ? a.alt_geom : 0);
-    if (junk(ft * 0.3048, typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : 0, (a.gs || 0) * 1.852)) continue;
+    if (junk(ft * 0.3048, typeof a.baro_rate === 'number' ? a.baro_rate * 0.00508 : 0, (a.gs || 0) * 1.852, isMil(a, String(a.t || '').toUpperCase()) || swissMil(a.hex, a.r))) continue;
     const catCode = a.category || '';
     const gsK = (a.gs || 0) * 1.852, altM = ft * 0.3048, tp = String(a.t || '').toUpperCase();
     const base = catCode === 'B1' ? 'glider' : catCode === 'A7' ? 'heli' : catCode === 'B6' ? 'drone'
@@ -1421,7 +1424,7 @@ new ResizeObserver(() => { if (sel) drawBaro(); }).observe($('bfig'));
 let histOK = false, playTimer = null, histTimer = null;
 function fromRec(r, t){
   const [id, hex, s, lat, lon, alt, trk, spd, vz, cat, m, reg, call] = r;
-  if (junk(alt, vz, spd)) return null;
+  if (junk(alt, vz, spd, s === 'a' && (milSeen.has(String(hex).toUpperCase()) || isMil(null, String(m || '').toUpperCase()) || swissMil(hex, reg)))) return null;
   let info = null;
   if (s === 'o') { if (!isHex(hex) && !/^x/.test(id)) return null; info = ddb.get(hex) || null; if (info && !info.tracked) return null; }
   const ok = !info || info.identified;
@@ -2090,7 +2093,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.7</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.8</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
