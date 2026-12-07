@@ -34,6 +34,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
+/* scritta "nuova versione" in alto */
+#upd{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:3000;border:0;border-radius:20px;
+  background:#e0002a;color:#fff;font:600 14px/1 Barlow;padding:10px 16px;box-shadow:0 2px 10px rgba(0,0,0,.25);white-space:nowrap}
 /* rilievo: nomi delle cime, piccoli, color terra scuro */
 .pk{position:absolute;left:-5px;top:-7px;white-space:nowrap;font:600 12px/1 Barlow;color:#000;display:flex;align-items:center;gap:3px}
 .pk i{font-style:normal;font-size:10px;color:#000}.pk small{font-weight:500;color:#000;font-size:11px}
@@ -283,7 +286,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -293,6 +296,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
+const APP_VER = '12.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -2129,7 +2133,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v12.0</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v' + APP_VER + '</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
@@ -2141,6 +2145,30 @@ streamOpen();
 loadDDB().then(checkHistory).then(() => { const q0 = new URLSearchParams(location.search).get('q'); if (q0) setTimeout(() => openQuery(q0), 1500); });
 setInterval(checkHistory, 5 * 60 * 1000);
 }
+/* ---------- aggiornamento automatico (iPhone: l'app sulla schermata Home tiene in memoria la versione vecchia) ----------
+   Quando si riapre l'app, e poi ogni 10 minuti, si controlla sul sito se c'è una versione nuova (senza usare la cache).
+   Appena riaperta si aggiorna da sola; se la si sta usando compare una scritta da toccare. */
+async function checkUpdate(auto){
+  try {
+    const r = await fetch(location.pathname + '?u=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) return;
+    const m = /const APP_VER = '(\d+\.\d+)'/.exec(await r.text());
+    const nv = m && m[1];
+    if (!nv || nv === APP_VER) return;
+    const go = () => { const u = new URL(location.href); u.searchParams.set('v', nv); location.replace(u.toString()); };
+    if (auto) return go();
+    let b = document.getElementById('upd');
+    if (!b) { b = document.createElement('button'); b.id = 'upd'; b.type = 'button'; document.body.appendChild(b); b.addEventListener('click', go); }
+    b.textContent = `Nuova versione v${nv} · tocca per aggiornare`;
+  } catch (e) {}
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else checkUpdate(Date.now() - hiddenAt > 60000);     // riaperta dopo almeno un minuto: si aggiorna da sola
+});
+setTimeout(() => checkUpdate(true), 4000);              // all'avvio
+setInterval(() => checkUpdate(false), 10 * 60 * 1000);
 </script>
 </body>
 </html>
