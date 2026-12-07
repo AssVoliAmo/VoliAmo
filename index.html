@@ -283,7 +283,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -1889,7 +1889,12 @@ setInterval(() => { if (follow) checkTraffic(); }, 1000);
    dalle posizioni che riceve. Restano visibili 3 ore: piene se fresche, poi sempre più sbiadite. */
 const TH_KEEP = 3 * 3600, thEvents = new Map();   // chiave hex+tempo -> [t, hex, lat, lon, vz, alt, cat]
 let thSel = null, thLoadedFor = 0, thLastLocal = new Map();
-function addThermalEvent(e){ thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e); }
+/* motoalianti da turismo (TMG: Super Dimona, Falke, G 109, Stemme, Taifun, Ximango…): volano quasi sempre col motore,
+   quindi quando salgono non è una termica. Si riconoscono dal modello nel registro OGN e non contano né per le termiche
+   né per le zone di potenziale. */
+const TMG_RX = /DIMONA|HK[ -]?36|FALKE|SF[ -]?2[58]|G[ -]?109|GROB ?109|STEMME|\bS[ -]?1[02]\b|TAIFUN|XIMANGO|AMT[ -]?[123]00|SPERBER|\bRF[ -]?[3-9]|KATANA|LIMBACH|MOTORSEGLER|\bTMG\b/i;
+const isTMG = hex => { const i = ddb.get(String(hex || '').toUpperCase()); return !!(i && TMG_RX.test(i.model || '')); };
+function addThermalEvent(e){ if (isTMG(e[1])) return; thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e); }
 async function loadThermals(force){
   if (!proxyBase() || !histOK) return;
   const ref = mode === 'live' ? 0 : Math.round(replayT / 300) * 300;
@@ -1962,7 +1967,7 @@ function detectLocal(){
 }
 // raggruppa gli eventi vicini (entro ~500 m e 30 minuti) in una sola termica
 function thermalClusters(ref){
-  const ev = [...thEvents.values()].filter(e => !String(e[6]).endsWith('~') && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
+  const ev = [...thEvents.values()].filter(e => !String(e[6]).endsWith('~') && !isTMG(e[1]) && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
   const out = [];
   for (const e of ev) {
     let c = null, bd = 0.5;
@@ -2007,7 +2012,7 @@ function drawLift(){
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
-    if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000) continue;
+    if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000 || isTMG(e[1])) continue;
     const straight = String(e[6]).endsWith('~');
     // in volo dritto e[4] è il movimento dell'aria; girando è la salita del velivolo (circa 1 m/s in meno dell'aria)
     const val = straight ? Math.max(0.2, e[4] - 0.9) : e[4];
@@ -2028,6 +2033,52 @@ function drawLift(){
     gr.addColorStop(0, `rgba(${rgb},${a.toFixed(2)})`); gr.addColorStop(.5, `rgba(${rgb},${(a * .6).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
   }
+  driftArrows(g, [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w})), ref);
+}
+/* zone grandi (almeno ~5 km) con molto potenziale: 2 o 3 frecce che mostrano da che parte scarroccia
+   (direzione in cui le termiche vengono spostate dal vento, ricavata da quanto si sposta chi gira salendo) */
+function driftArrows(g, cells, ref){
+  if (cells.length < 4) return;
+  // zone: riquadri vicini (meno di 3 km) fanno parte della stessa zona
+  const zone = cells.map((c, i) => i), find = i => zone[i] === i ? i : (zone[i] = find(zone[i]));
+  for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++)
+    if (kmDist(cells[i].la, cells[i].lo, cells[j].la, cells[j].lo) < 3) zone[find(i)] = find(j);
+  const groups = new Map();
+  cells.forEach((c, i) => { const k = find(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
+  const th = thermalClusters(ref).filter(c => c.brg != null && c.drift > 0.08);
+  if (!th.length) return;
+  for (const z of groups.values()) {
+    const W = z.reduce((s, c) => s + c.w, 0);
+    if (z.length < 4 || W < 3) continue;
+    let ext = 0, A = z[0], B = z[0];
+    for (const a of z) for (const b of z) { const d = kmDist(a.la, a.lo, b.la, b.lo); if (d > ext) { ext = d; A = a; B = b; } }
+    if (ext < 5) continue;
+    // direzione media della deriva delle termiche nella zona (o, se non ce ne sono, entro 15 km)
+    const mla = z.reduce((s, c) => s + c.la * c.w, 0) / W, mlo = z.reduce((s, c) => s + c.lo * c.w, 0) / W;
+    let near = th.filter(t => z.some(c => kmDist(c.la, c.lo, t.lat, t.lon) < 2));
+    if (!near.length) near = th.filter(t => kmDist(mla, mlo, t.lat, t.lon) < 15);
+    if (!near.length) continue;
+    let vx = 0, vy = 0;
+    for (const t of near) { const r = t.brg * Math.PI / 180, k = t.drift * t.n; vx += Math.sin(r) * k; vy += Math.cos(r) * k; }
+    if (Math.hypot(vx, vy) < 1e-6) continue;
+    const ang = Math.atan2(vx, vy);
+    // 2 o 3 frecce distribuite lungo la zona, dal capo A al capo B
+    const nA = ext >= 8 ? 3 : 2, pa = map.latLngToContainerPoint([A.la, A.lo]), pb = map.latLngToContainerPoint([B.la, B.lo]);
+    if (Math.hypot(pb.x - pa.x, pb.y - pa.y) < 50) continue;                       // troppo piccola sullo schermo
+    for (let i = 0; i < nA; i++) {
+      const f = nA === 3 ? [.18, .5, .82][i] : [.28, .72][i];
+      arrow(g, pa.x + (pb.x - pa.x) * f, pa.y + (pb.y - pa.y) * f, ang);
+    }
+  }
+}
+function arrow(g, x, y, ang){
+  const L2 = 17, dx = Math.sin(ang), dy = -Math.cos(ang), hx = x + dx * L2, hy = y + dy * L2, tx = x - dx * L2, ty = y - dy * L2;
+  const head = (w) => { g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - dx * 9 + dy * 6, hy - dy * 9 - dx * 6); g.lineTo(hx - dx * 9 - dy * 6, hy - dy * 9 + dx * 6); g.closePath(); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
+  head(); g.lineWidth = 4; g.stroke();
+  g.strokeStyle = '#1b2a4a'; g.fillStyle = '#1b2a4a'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
+  head(); g.fill();
 }
 map.on('zoomstart', () => { liftCv.style.display = 'none'; });
 map.on('moveend zoomend resize', drawLift);
@@ -2093,7 +2144,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.8</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.9</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
