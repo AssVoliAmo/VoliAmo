@@ -283,7 +283,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v11.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -2008,119 +2008,104 @@ function drawLift(){
   const g = liftCv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, sz.x, sz.y);
   const ref = mode === 'live' ? Date.now() / 1000 : replayT;
   if (!ref) return;
-  // si raccolgono le ascendenze in riquadri di ~650 m: colore = salita media, intensità = quante volte è stata trovata
+  // si raccolgono le ascendenze in riquadri di ~650 m.
+  // forza = salita di chi gira; in volo dritto = aria che sale meno ~1 m/s (la discesa che avrebbe girando):
+  // sotto zero è "galleggiamento" (perde poco: sfumato chiaro), sopra zero è ascendenza (colore pieno)
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
     if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000 || isTMG(e[1])) continue;
-    const straight = String(e[6]).endsWith('~');
-    // in volo dritto e[4] è il movimento dell'aria; girando è la salita del velivolo (circa 1 m/s in meno dell'aria)
-    const val = straight ? Math.max(0.2, e[4] - 0.9) : e[4];
     if (!(e[4] >= 0.3 && e[4] <= 12)) continue;
-    const w = (age < 1800 ? 1 : Math.max(.25, 1 - (age - 1800) / (TH_KEEP - 1800) * .75)) * (straight ? .6 : 1);
+    const straight = String(e[6]).endsWith('~');
+    const val = straight ? e[4] - 1.0 : e[4];
+    const w = (age < 1800 ? 1 : Math.max(.25, 1 - (age - 1800) / (TH_KEEP - 1800) * .75)) * (straight ? .7 : 1);
     const k = Math.round(e[2] / 0.006) + ':' + Math.round(e[3] / 0.0085);
     let c = cells.get(k); if (!c) cells.set(k, c = {la:0, lo:0, w:0, sum:0, n:0});
     c.la += e[2] * w; c.lo += e[3] * w; c.w += w; c.sum += val * w; c.n++;
   }
+  const list = [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w, n:c.n, val:c.sum / c.w}));
   const z = map.getZoom();
-  for (const c of [...cells.values()].sort((a, b) => a.sum / a.w - b.sum / b.w)) {    // le più forti sopra
-    const la = c.la / c.w, lo = c.lo / c.w, val = c.sum / c.w, p = map.latLngToContainerPoint([la, lo]);
-    const mpp = 40075016 * Math.cos(la * Math.PI / 180) / (256 * 2 ** z);           // metri per pixel
-    const r = Math.max(9, Math.min(90, 700 / mpp));
+  // prima il galleggiamento (sotto), poi le ascendenze dalla più debole alla più forte (sopra)
+  for (const c of list.sort((a, b) => a.val - b.val)) {
+    const p = map.latLngToContainerPoint([c.la, c.lo]);
+    const mpp = 40075016 * Math.cos(c.la * Math.PI / 180) / (256 * 2 ** z);           // metri per pixel
+    const float = c.val < 0.3;
+    const r = Math.max(float ? 11 : 9, Math.min(95, (float ? 850 : 650) / mpp));
     if (p.x < -r || p.y < -r || p.x > sz.x + r || p.y > sz.y + r) continue;
-    const a = Math.min(.7, .22 + .12 * c.n) * Math.min(1, .4 + c.w), rgb = hexRgb(thColor(val));
+    const conf = Math.min(1, .45 + .15 * c.n) * Math.min(1, .5 + c.w);
+    const rgb = hexRgb(liftColor(c.val));
+    const a0 = float ? .30 * conf : Math.min(.92, (.62 + .06 * c.val) * conf);
     const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-    gr.addColorStop(0, `rgba(${rgb},${a.toFixed(2)})`); gr.addColorStop(.5, `rgba(${rgb},${(a * .6).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    if (float) { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
+    else { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.45, `rgba(${rgb},${(a0 * .8).toFixed(2)})`); gr.addColorStop(.8, `rgba(${rgb},${(a0 * .3).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
   }
-  driftArrows(g, [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w})), ref);
+  driftArrows(g, list, ref);
 }
-/* zone grandi (almeno ~5 km) con molto potenziale: 2 o 3 frecce che mostrano da che parte scarroccia
-   (direzione in cui le termiche vengono spostate dal vento, ricavata da quanto si sposta chi gira salendo) */
+// colori con più contrasto: galleggiamento azzurro chiaro; ascendenze blu → verde → giallo → arancio → rosso → viola
+const liftColor = v => v < 0.3 ? '#7fb8ff' : v < 1 ? '#1450ff' : v < 1.5 ? '#0096b4' : v < 2.5 ? '#0aa82a' : v < 3.5 ? '#e6c200' : v < 4.5 ? '#ff7a00' : v < 6 ? '#e8160c' : '#a3008f';
+/* frecce di scarroccio: una per le zone piccole, 2, 3 o 4 per quelle più lunghe (3, 8, 15 km).
+   Ogni freccia prende la deriva delle termiche più vicine a lei, così su 20–30 km può girare;
+   colore = forza dell'ascendenza in quel punto. Senza termiche con deriva misurata vicino: niente freccia. */
 function driftArrows(g, cells, ref){
-  if (cells.length < 4) return;
+  const th = thermalClusters(ref).filter(c => c.brg != null && c.drift > 0.08);
+  if (!th.length || !cells.length) return;
   // zone: riquadri vicini (meno di 3 km) fanno parte della stessa zona
   const zone = cells.map((c, i) => i), find = i => zone[i] === i ? i : (zone[i] = find(zone[i]));
   for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++)
     if (kmDist(cells[i].la, cells[i].lo, cells[j].la, cells[j].lo) < 3) zone[find(i)] = find(j);
   const groups = new Map();
   cells.forEach((c, i) => { const k = find(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
-  const th = thermalClusters(ref).filter(c => c.brg != null && c.drift > 0.08);
-  if (!th.length) return;
-  for (const z of groups.values()) {
-    const W = z.reduce((s, c) => s + c.w, 0);
-    if (z.length < 4 || W < 3) continue;
-    let ext = 0, A = z[0], B = z[0];
-    for (const a of z) for (const b of z) { const d = kmDist(a.la, a.lo, b.la, b.lo); if (d > ext) { ext = d; A = a; B = b; } }
-    if (ext < 5) continue;
-    // direzione media della deriva delle termiche nella zona (o, se non ce ne sono, entro 15 km)
-    const mla = z.reduce((s, c) => s + c.la * c.w, 0) / W, mlo = z.reduce((s, c) => s + c.lo * c.w, 0) / W;
-    let near = th.filter(t => z.some(c => kmDist(c.la, c.lo, t.lat, t.lon) < 2));
-    if (!near.length) near = th.filter(t => kmDist(mla, mlo, t.lat, t.lon) < 15);
-    if (!near.length) continue;
-    let vx = 0, vy = 0;
-    for (const t of near) { const r = t.brg * Math.PI / 180, k = t.drift * t.n; vx += Math.sin(r) * k; vy += Math.cos(r) * k; }
-    if (Math.hypot(vx, vy) < 1e-6) continue;
-    const ang = Math.atan2(vx, vy);
-    // 2 o 3 frecce distribuite lungo la zona, dal capo A al capo B
-    const nA = ext >= 8 ? 3 : 2, pa = map.latLngToContainerPoint([A.la, A.lo]), pb = map.latLngToContainerPoint([B.la, B.lo]);
-    if (Math.hypot(pb.x - pa.x, pb.y - pa.y) < 50) continue;                       // troppo piccola sullo schermo
+  const driftAt = (la, lo, maxKm) => {
+    let vx = 0, vy = 0, n = 0;
+    for (const t of th) {
+      const d = kmDist(la, lo, t.lat, t.lon); if (d > maxKm) continue;
+      const r = t.brg * Math.PI / 180, k = t.drift * t.n / (1 + (d / 3) ** 2);
+      vx += Math.sin(r) * k; vy += Math.cos(r) * k; n++;
+    }
+    return n && Math.hypot(vx, vy) > 1e-6 ? Math.atan2(vx, vy) : null;
+  };
+  for (const zc of groups.values()) {
+    if (!zc.some(c => c.val >= 0.3)) continue;                                  // solo galleggiamento: niente freccia
+    let ext = 0, A = zc[0], B = zc[0];
+    for (const a of zc) for (const b of zc) { const d = kmDist(a.la, a.lo, b.la, b.lo); if (d > ext) { ext = d; A = a; B = b; } }
+    const nA = ext >= 15 ? 4 : ext >= 8 ? 3 : ext >= 3 ? 2 : 1;
+    const pa = map.latLngToContainerPoint([A.la, A.lo]), pb = map.latLngToContainerPoint([B.la, B.lo]);
+    const placed = [];
     for (let i = 0; i < nA; i++) {
-      const f = nA === 3 ? [.18, .5, .82][i] : [.28, .72][i];
-      arrow(g, pa.x + (pb.x - pa.x) * f, pa.y + (pb.y - pa.y) * f, ang);
+      const f = nA === 1 ? .5 : .12 + .76 * i / (nA - 1);
+      const tx = pa.x + (pb.x - pa.x) * f, ty = pa.y + (pb.y - pa.y) * f;
+      // la freccia va sul riquadro della zona più vicino a quel punto
+      let best = null, bd = 1e9;
+      for (const c of zc) { const q = map.latLngToContainerPoint([c.la, c.lo]), d = Math.hypot(q.x - tx, q.y - ty); if (d < bd) { bd = d; best = c; } }
+      const q = map.latLngToContainerPoint([best.la, best.lo]);
+      if (q.x < -20 || q.y < -20 || q.x > g.canvas.clientWidth + 20 || q.y > g.canvas.clientHeight + 20) continue;
+      if (placed.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 46)) continue;      // sullo schermo troppo vicine: una sola
+      const ang = driftAt(best.la, best.lo, ext >= 3 ? 12 : 4);
+      if (ang == null) continue;
+      // colore: ascendenza più forte nei dintorni (2 km)
+      const v = Math.max(...zc.filter(c => kmDist(c.la, c.lo, best.la, best.lo) < 2).map(c => c.val));
+      arrow(g, q.x, q.y, ang, liftColor(Math.max(0.3, v)));
+      placed.push(q);
     }
   }
 }
-function arrow(g, x, y, ang){
-  const L2 = 17, dx = Math.sin(ang), dy = -Math.cos(ang), hx = x + dx * L2, hy = y + dy * L2, tx = x - dx * L2, ty = y - dy * L2;
-  const head = (w) => { g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - dx * 9 + dy * 6, hy - dy * 9 - dx * 6); g.lineTo(hx - dx * 9 - dy * 6, hy - dy * 9 + dx * 6); g.closePath(); };
+function arrow(g, x, y, ang, col){
+  const L2 = 15, dx = Math.sin(ang), dy = -Math.cos(ang), hx = x + dx * L2, hy = y + dy * L2, tx = x - dx * L2, ty = y - dy * L2;
+  const head = () => { g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - dx * 9 + dy * 6.5, hy - dy * 9 - dx * 6.5); g.lineTo(hx - dx * 9 - dy * 6.5, hy - dy * 9 + dx * 6.5); g.closePath(); };
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
-  head(); g.lineWidth = 4; g.stroke();
-  g.strokeStyle = '#1b2a4a'; g.fillStyle = '#1b2a4a'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
+  // bordo bianco per staccarla dallo sfondo, poi la freccia nel colore dell'ascendenza
+  g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 7; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
+  head(); g.lineWidth = 4.5; g.stroke();
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3.2; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx - dx * 6, hy - dy * 6); g.stroke();
   head(); g.fill();
 }
 map.on('zoomstart', () => { liftCv.style.display = 'none'; });
 map.on('moveend zoomend resize', drawLift);
 function drawThermals(){
+  // niente più spirali sulle termiche: le zone colorate e le frecce di scarroccio (drawLift) bastano
   drawLift();
   thermLayer.clearLayers();
-  const ref = mode === 'live' ? Date.now() / 1000 : replayT;
-  if (!ref) return;
-  const z = map.getZoom();
-  for (const c of thermalClusters(ref)) {
-    const vz = c.vzSum / c.n, age = ref - c.tLast, np = c.pilots.size;
-    const col = thColor(vz), strong = Math.min(.95, .55 + .08 * vz);    // il colore dice solo quanto sale
-    const op = age < 600 ? 1 : Math.max(.3, 1 - (age - 600) / (TH_KEEP - 600) * .7);
-    // punti della colonna in pixel: base (dove si comincia a salire) e cima (dove sono adesso i più alti)
-    const P0 = map.latLngToContainerPoint([c.bot[0], c.bot[1]]), P1 = map.latLngToContainerPoint([c.topP[0], c.topP[1]]);
-    let dx = P1.x - P0.x, dy = P1.y - P0.y;
-    const R0 = Math.round(Math.min(16, (z <= 9 ? 5 : z <= 10 ? 7 : 9) + vz * 1.3));    // raggio della spirale (rotazione)
-    const blob = Math.round(Math.min(40, (z <= 9 ? 10 : z <= 10 ? 14 : 20) + vz * (z <= 9 ? 3 : 5)));
-    const pad = blob + 4, minX = Math.min(0, dx) - pad, minY = Math.min(0, dy) - pad, W = Math.abs(dx) + 2 * pad, H = Math.abs(dy) + 2 * pad;
-    const ox = -minX, oy = -minY;                                         // posizione della base dentro il disegno
-    const turns = Math.max(2, Math.min(7, (c.dz || 300) / 180)), N = 160;
-    let d = '';
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, th = t * turns * 2 * Math.PI, rr = R0 * (0.55 + 0.45 * t);   // la spirale si allarga salendo
-      const x = ox + dx * t + rr * Math.cos(th), y = oy + dy * t + rr * Math.sin(th) * 0.55;
-      d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
-    }
-    const id = 'tg' + c.t0 + '_' + Math.round(c.lat * 1e4), isSel = thSel && kmDist(thSel.c.lat, thSel.c.lon, c.lat, c.lon) < 0.3;
-    const txt = `+${vz.toFixed(1)} m/s` + (c.brg != null && c.drift >= 0.15 ? ` · deriva ${compass(c.brg)} ${c.drift < 1 ? Math.round(c.drift * 1000) + ' m' : c.drift.toFixed(1) + ' km'}` : '') + ` · ${ago(age * 1000)}`;
-    const html = `<div class="th" style="opacity:${op.toFixed(2)}"><svg width="${W}" height="${H}" style="left:${-ox}px;top:${-oy}px;overflow:visible">` +
-      `<defs><radialGradient id="${id}r"><stop offset="0" stop-color="${col}" stop-opacity="${strong.toFixed(2)}"/><stop offset=".55" stop-color="${col}" stop-opacity="${(strong * .5).toFixed(2)}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>` +
-      `<linearGradient id="${id}l" gradientUnits="userSpaceOnUse" x1="${ox}" y1="${oy}" x2="${ox + dx}" y2="${oy + dy + .01}"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="1"/></linearGradient></defs>` +
-      `<circle cx="${ox + dx}" cy="${oy + dy}" r="${blob}" fill="url(#${id}r)"/>` +
-      `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path d="${d}" fill="none" stroke="url(#${id}l)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${age < 600 ? '' : 'stroke-dasharray="4 3"'}/>` +
-      (isSel ? `<circle cx="${ox + dx}" cy="${oy + dy}" r="${blob + 4}" fill="none" stroke="#0a3a8c" stroke-width="2"/>` : '') +
-      `</svg>` + (z >= 10 ? `<span class="tl" style="left:${dx + R0 + 6}px;top:${dy - 10}px;border-color:${col}">${txt}</span>` : '') + '</div>';
-    const mk = L.marker([c.bot[0], c.bot[1]], {pane:'thermals', icon:L.divIcon({html, className:'', iconSize:[0, 0]}), keyboard:false});
-    mk.on('click', ev => { L.DomEvent.stopPropagation(ev); showThermal(c); });
-    mk.addTo(thermLayer);
-  }
-  if (thSel) { const c = thermalClusters(ref).find(k => kmDist(k.lat, k.lon, thSel.c.lat, thSel.c.lon) < 0.3); if (c) { thSel.c = c; fillThermalCard(c); } }
 }
 function fillThermalCard(c){
   const ref = mode === 'live' ? Date.now() / 1000 : replayT, vz = c.vzSum / c.n, col = thColor(vz);
@@ -2144,7 +2129,7 @@ map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
-map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v11.9</a>');   // la versione sempre visibile in basso a destra
+map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v12.0</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
 $('setclose').addEventListener('click', () => openSet(false));
 $('setbg').addEventListener('click', e => { if (e.target === $('setbg')) openSet(false); });
