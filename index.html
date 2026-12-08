@@ -268,6 +268,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   </section>
   <section id="box" aria-label="Tempo">
     <div class="brow" id="timebar">
+      <button class="play" id="brev" type="button" aria-label="Riproduci all'indietro">◀︎</button>
       <button class="play" id="bplay" type="button" aria-label="Riproduci">▶︎</button>
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
       <input type="range" id="trange" min="0" max="1000" step="1" value="1000" aria-label="Tempo: trascina a sinistra per tornare indietro (fino a 24 ore), tutto a destra è il live">
@@ -286,7 +287,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -296,7 +297,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '12.2';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '12.4';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -840,7 +841,7 @@ function interpAt(path, s){
 }
 let tickAt = 0;
 // l'ora del replay "fra un passo e l'altro" (la barra avanza 4 volte al secondo, le icone 25)
-const replayClock = () => playTimer && mode === 'replay' && !dragT ? replayT + Math.min(speed / 4, speed * (performance.now() - tickAt) / 1000) : replayT;
+const replayClock = () => playTimer && mode === 'replay' && !dragT ? replayT + playDir * Math.min(speed / 4, speed * (performance.now() - tickAt) / 1000) : replayT;
 function replayFrame(){
   const tc = replayClock();
   for (const m of marks.values()) {
@@ -866,6 +867,8 @@ function slowFix(list, NOW){
     v.cat = (h.length >= 6 && span >= 60000 && med > 8 && med < 55 && p90 < 75) ? 'para' : v.cat0;
   }
 }
+const pairSeen = new Map();   // coppie FLARM anonimo + ADS-B a motore: da quando volano insieme
+setInterval(() => { const t = Date.now() - 3 * 3600e3; for (const [k, f] of pairSeen) if (f < t) pairSeen.delete(k); }, 600000);
 function render(){
   trailLayer.clearLayers();
   const seen = new Set();
@@ -887,6 +890,11 @@ function render(){
   // si confrontano le posizioni stimate allo stesso istante, la quota, la velocità e la rotta
   const MOTOR = ['power','tow','jet','heli','drone','other'];
   const sameKind = (a, b) => a.cat === b.cat || (MOTOR.includes(a.cat) && MOTOR.includes(b.cat));   // mai unire aliante e trainatore
+  // eccezione: FLARM anonimo (senza modello né sigla) che vola attaccato a un aereo a motore ADS-B: è lo stesso aereo
+  // con due apparecchi. Per non confonderlo con un traino si uniscono solo se volano insieme da almeno 10 minuti
+  // (un traino dura meno) o a più di 150 km/h (oltre la velocità di traino).
+  const anonOGN = x => x.src === 'OGN' && !x.model && !x.regLbl && !x.cn;
+  const twinCand = (a, b) => (anonOGN(a) && b.src === 'ADS-B' && MOTOR.includes(b.cat)) || (anonOGN(b) && a.src === 'ADS-B' && MOTOR.includes(a.cat));
   // quota portata allo stesso istante: chi scende a 10 m/s con un dato vecchio di 20 s è 200 m più in basso di quanto dice
   const altOf = v => (v.src === 'ADS-B' && isFinite(v.altGeo) ? v.altGeo : v.alt) + (isFinite(v.vz) ? v.vz : 0) * Math.min(20, Math.max(0, (NOW - v.seenAt) / 1000));
   const pos = new Map();
@@ -897,7 +905,8 @@ function render(){
     for (let i = -1; i <= 1 && !dup; i++) for (let j = -1; j <= 1 && !dup; j++)
       for (const o of grid.get((gx + i) + ':' + (gy + j)) || []) {
         const age = Math.abs(o.seenAt - v.seenAt) / 1000;                            // uno dei due dati può essere più vecchio (es. all'apertura)
-        if (!sameKind(o, v) || age > 180) continue;
+        const twin = !sameKind(o, v) && twinCand(o, v);
+        if ((!sameKind(o, v) && !twin) || age > 180) continue;
         const [la2, lo2] = pos.get(o), d = kmDist(la, lo, la2, lo2) * 1000;
         const sp = Math.max(o.spd || 0, v.spd || 0);
         const dMax = Math.max(250, sp / 3.6 * 4) + sp / 3.6 * age * 1.1;   // + la strada fatta nel tempo di differenza
@@ -905,7 +914,13 @@ function render(){
         const zMax = (o.src !== v.src ? 200 : 100) + Math.min(300, vzMax * (age + 5));   // OGN (GPS) e ADS-B (barometrica) differiscono; in discesa rapida ancora di più
         const dTrk = Math.abs((((o.trk || 0) - (v.trk || 0)) % 360 + 540) % 360 - 180);
         const sameMove = sp < 40 || (Math.abs((o.spd || 0) - (v.spd || 0)) < Math.max(40, sp * .3) && dTrk < 40);
-        if (d < dMax && Math.abs(altOf(o) - altOf(v)) < zMax && sameMove) { dup = o; break; }
+        if (d < dMax && Math.abs(altOf(o) - altOf(v)) < (twin ? 300 : zMax) && sameMove) {
+          if (twin) {
+            const k = [o.id, v.id].sort().join('|'), f = pairSeen.get(k) || NOW; pairSeen.set(k, f);
+            if (!(sp > 150 || NOW - f > 600000)) continue;
+          }
+          dup = o; break;
+        }
       }
     if (dup) {   // il doppione passa le sue informazioni a quello che resta
       if (v.seenAt > dup.seenAt + 10000 && (!marks.has(dup.id) || v.seenAt > dup.seenAt + 30000)) {
@@ -1471,17 +1486,35 @@ function setT(t, now){
 function goLive(){
   layer.clearLayers(); marks.clear(); ropeLayer.clearLayers(); ropes.length = 0;
   mode = 'live'; replayT = 0; setWin(); $('trange').value = 1000; tLabel();
-  clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎';
+  stopPlay();
   status('ogn', 'wait'); status('adsb', 'wait');
   render(); tick(); streamOpen(); thLoadedFor = 0; drawThermals();
 }
-const minCache = new Map(); let minuteOK = true;
+const minCache = new Map(), minDone = new Map(); let minuteOK = true;
 async function getMinute(m0){
   if (minCache.has(m0)) return minCache.get(m0);
-  const pr = getJSONorText(`${proxyBase()}/minute?t=${m0 + 30}`).catch(e => { minCache.delete(m0); if (/HTTP 4\d\d/.test(e.message)) minuteOK = false; throw e; });
+  const pr = getJSONorText(`${proxyBase()}/minute?t=${m0 + 30}`)
+    .then(d => { minDone.set(m0, d); return d; })
+    .catch(e => { minCache.delete(m0); if (/HTTP 4\d\d/.test(e.message)) minuteOK = false; throw e; });
   minCache.set(m0, pr);
-  if (minCache.size > 40) minCache.delete(minCache.keys().next().value);
+  // si tengono in memoria fino a 3 ore di minuti già scaricati: avanti e indietro senza riscaricare
+  while (minCache.size > 180) { const k = minCache.keys().next().value; minCache.delete(k); minDone.delete(k); }
   return pr;
+}
+/* come un film: si scaricano in anticipo i minuti nella direzione in cui si va (e un po' anche dall'altra parte),
+   tanti quanti ne servono per circa 20 secondi di riproduzione alla velocità scelta */
+let preQ = 0;
+function prefetch(sec, dir){
+  if (!minuteOK) return;
+  const m0 = Math.floor(sec / 60) * 60, n = nowS(), from = histFrom || n - 24 * 3600;
+  const ahead = Math.min(25, Math.max(4, Math.ceil(speed * 20 / 60)));
+  const want = [];
+  for (let k = 1; k <= ahead; k++) want.push(m0 + dir * 60 * k);
+  for (let k = 1; k <= 3; k++) want.push(m0 - dir * 60 * k);
+  for (const m of want) {
+    if (m < from - 60 || m >= n - 60 || minCache.has(m) || preQ >= 6) continue;
+    preQ++; getMinute(m).catch(() => {}).finally(() => { preQ--; });
+  }
 }
 async function loadAt(sec){
   try {
@@ -1490,8 +1523,9 @@ async function loadAt(sec){
       // il minuto chiesto, quello prima e quello dopo: servono per passare da un punto al successivo senza scatti
       const m0 = Math.floor(sec / 60) * 60, n = nowS();
       const opt = m => m < n - 1 ? getMinute(m).catch(() => null) : Promise.resolve(null);
-      const [d0, d, d2] = await Promise.all([minCache.has(m0 - 60) ? opt(m0 - 60) : null, getMinute(m0), opt(m0 + 60)]);
-      if (sec - m0 > 40 && m0 + 120 < n) getMinute(m0 + 120).catch(() => {});   // prepara il minuto dopo ancora
+      // si aspetta solo il minuto chiesto; quelli accanto si usano se sono già arrivati (altrimenti arrivano dopo)
+      const d = await getMinute(m0), d0 = minDone.get(m0 - 60) || null, d2 = minDone.get(m0 + 60) || null;
+      if (playTimer) prefetch(sec, playDir); else { prefetch(sec, 1); prefetch(sec, -1); }
       const byKey = new Map();
       // se per quel minuto ci sono le posizioni al secondo (OGN, Alpi), la fotografia OGN al minuto non serve:
       // è vecchia fino a 59 s e in più contiene gli stessi velivoli senza codice ("x…"), che diventavano doppioni
@@ -1544,19 +1578,29 @@ $('trange').addEventListener('input', () => {
 });
 let speed = 10; const SPEEDS = [2, 5, 10, 30, 60];   // ×1 non serve: è il tempo reale del LIVE
 $('bspeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('bspeed').textContent = '×' + speed; });
-$('bplay').addEventListener('click', () => {
-  if (playTimer) { clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎'; return; }
-  let t = mode === 'live' ? nowS() - 3600 : replayT;
-  $('bplay').textContent = '❚❚';
-  setT(t, true);
+// riproduzione avanti (▶︎) e indietro (◀︎), come un film; si ferma toccando di nuovo lo stesso bottone
+let playDir = 1;
+function stopPlay(){ clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎'; $('brev').textContent = '◀︎'; }
+function startPlay(dir){
+  const same = playTimer && playDir === dir;
+  stopPlay();
+  if (same) return;                                                 // stesso bottone: pausa
+  playDir = dir;
+  let t = mode === 'live' ? nowS() - (dir > 0 ? 3600 : 60) : replayT;
+  (dir > 0 ? $('bplay') : $('brev')).textContent = '❚❚';
+  setT(t, true); prefetch(t, dir);
   // la riproduzione riparte sempre dal momento attuale del replay: se sposti la barra mentre va, continua da lì
   playTimer = setInterval(() => {
     if (dragT) return;                                              // mentre tieni il dito sulla barra non la si tocca
-    t = (mode === 'replay' && replayT ? replayT : t) + speed / 4;
-    if (t >= nowS() - 2) return goLive();
+    t = (mode === 'replay' && replayT ? replayT : t) + playDir * speed / 4;
+    if (playDir > 0 && t >= nowS() - 2) return goLive();
+    const from = histFrom || nowS() - 24 * 3600;
+    if (playDir < 0 && t <= from) { t = from; setT(t, true); return stopPlay(); }   // inizio dello storico: si ferma
     tickAt = performance.now(); setT(t, true);
   }, 250);
-});
+}
+$('bplay').addEventListener('click', () => startPlay(1));
+$('brev').addEventListener('click', () => startPlay(-1));
 let dragT = false;
 for (const ev of ['pointerdown', 'touchstart', 'mousedown']) $('trange').addEventListener(ev, () => { dragT = true; }, {passive:true});
 for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'change']) $('trange').addEventListener(ev, () => { dragT = false; }, {passive:true});
@@ -1898,6 +1942,10 @@ let thSel = null, thLoadedFor = 0, thLastLocal = new Map();
    né per le zone di potenziale. */
 const TMG_RX = /DIMONA|HK[ -]?36|FALKE|SF[ -]?2[58]|G[ -]?109|GROB ?109|STEMME|\bS[ -]?1[02]\b|TAIFUN|XIMANGO|AMT[ -]?[123]00|SPERBER|\bRF[ -]?[3-9]|KATANA|LIMBACH|MOTORSEGLER|\bTMG\b/i;
 const isTMG = hex => { const i = ddb.get(String(hex || '').toUpperCase()); return !!(i && TMG_RX.test(i.model || '')); };
+// solo chi è sicuramente senza motore conta per le ascendenze: registrato su OGN (con il suo codice) e non motoaliante.
+// I FLARM anonimi (non registrati) possono essere aerei a motore impostati come "aliante": restano sulla carta ma non contano.
+// (finché il registro OGN non è ancora caricato si accetta tutto, per non avere la carta vuota all'apertura)
+const sureFree = hex => { const H = String(hex || '').toUpperCase(); return ddb.size === 0 || (ddb.has(H) && !isTMG(H)); };
 function addThermalEvent(e){ if (isTMG(e[1])) return; thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e); }
 async function loadThermals(force){
   if (!proxyBase() || !histOK) return;
@@ -1976,7 +2024,7 @@ function detectLocal(){
 }
 // raggruppa gli eventi vicini (entro ~500 m e 30 minuti) in una sola termica
 function thermalClusters(ref){
-  const ev = [...thEvents.values()].filter(e => !String(e[6]).endsWith('~') && !isTMG(e[1]) && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
+  const ev = [...thEvents.values()].filter(e => !String(e[6]).endsWith('~') && sureFree(e[1]) && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
   const out = [];
   for (const e of ev) {
     let c = null, bd = 0.5;
@@ -2023,7 +2071,7 @@ function drawLift(){
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
-    if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000 || isTMG(e[1])) continue;
+    if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000 || !sureFree(e[1])) continue;
     if (!(e[4] >= 0.3 && e[4] <= 12)) continue;
     const straight = String(e[6]).endsWith('~');
     const val = straight ? e[4] - 1.0 : e[4];
