@@ -286,7 +286,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -296,7 +296,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '12.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '12.2';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1939,6 +1939,11 @@ function liftLocal(v, now){
   for (const h of H) { const t = (h[2] - H[0][2]) / 1000; st += t; sz += h[3]; stt += t * t; stz += t * h[3]; }
   const n = H.length, vz = (n * stz - st * sz) / Math.max(1e-6, n * stt - st * st), air = vz + SINK[v.cat](spd);
   if (!(air >= 0.3 && air <= 8)) return;
+  // aliante che sale dritto e veloce: è al traino, al verricello o ha il motore acceso
+  if (v.cat === 'glider' && vz > 1.5 && spd > 95) return;
+  // aereo a motore (traino) a meno di 300 m e 150 m di quota: è al traino
+  for (const o of ac.values()) if (o !== v && (o.cat === 'tow' || o.cat === 'power') && o.alt != null && v.alt != null &&
+    Math.abs(o.alt - v.alt) < 150 && kmDist(o.lat, o.lon, v.lat, v.lon) < 0.3 && now - o.seenAt < 20000) return;
   let la = 0, lo = 0, top = -1e9; for (const h of H) { la += h[0]; lo += h[1]; top = Math.max(top, h[3]); }
   addThermalEvent([Math.round(now / 1000), v.hex || v.id, la / n, lo / n, Math.round(air * 10) / 10, Math.round(top), v.cat + '~']);
   thLastLift.set(v.id, now);
