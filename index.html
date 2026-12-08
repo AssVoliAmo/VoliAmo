@@ -268,7 +268,6 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   </section>
   <section id="box" aria-label="Tempo">
     <div class="brow" id="timebar">
-      <button class="play" id="brev" type="button" aria-label="Riproduci all'indietro">◀︎</button>
       <button class="play" id="bplay" type="button" aria-label="Riproduci">▶︎</button>
       <button class="play" id="bspeed" type="button" aria-label="Velocità di riproduzione">×10</button>
       <input type="range" id="trange" min="0" max="1000" step="1" value="1000" aria-label="Tempo: trascina a sinistra per tornare indietro (fino a 24 ore), tutto a destra è il live">
@@ -287,7 +286,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -297,7 +296,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '12.5';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '12.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1481,7 +1480,20 @@ function setT(t, now){
   if (mode === 'live') { layer.clearLayers(); marks.clear(); streamClose(); }
   mode = 'replay'; replayT = t; tLabel();
   clearTimeout(histTimer);
-  if (now) loadAt(t); else histTimer = setTimeout(() => loadAt(t), 150);
+  if (now) loadAt(t); else loadSoon(t);
+}
+/* scorrendo la barra il traffico si muove subito, come un filmato avanti e indietro:
+   si carica la posizione più recente appena finisce quella prima (niente attesa a dito fermo) */
+let loadBusy = false, loadNext = null, lastDragT = 0, dragDir = 1;
+function loadSoon(t){
+  if (lastDragT && t !== lastDragT) dragDir = t > lastDragT ? 1 : -1;
+  lastDragT = t;
+  if (loadBusy) { loadNext = t; return; }
+  loadBusy = true;
+  Promise.resolve(loadAt(t)).finally(() => {
+    loadBusy = false;
+    if (loadNext != null) { const x = loadNext; loadNext = null; loadSoon(x); }
+  });
 }
 function goLive(){
   layer.clearLayers(); marks.clear(); ropeLayer.clearLayers(); ropes.length = 0;
@@ -1525,7 +1537,7 @@ async function loadAt(sec){
       const opt = m => m < n - 1 ? getMinute(m).catch(() => null) : Promise.resolve(null);
       // si aspetta solo il minuto chiesto; quelli accanto si usano se sono già arrivati (altrimenti arrivano dopo)
       const d = await getMinute(m0), d0 = minDone.get(m0 - 60) || null, d2 = minDone.get(m0 + 60) || null;
-      if (playTimer) prefetch(sec, playDir); else { prefetch(sec, 1); prefetch(sec, -1); }
+      if (playTimer) prefetch(sec, 1); else { prefetch(sec, dragDir); prefetch(sec, -dragDir); }
       const byKey = new Map();
       // se per quel minuto ci sono le posizioni al secondo (OGN, Alpi), la fotografia OGN al minuto non serve:
       // è vecchia fino a 59 s e in più contiene gli stessi velivoli senza codice ("x…"), che diventavano doppioni
@@ -1578,16 +1590,15 @@ $('trange').addEventListener('input', () => {
 });
 let speed = 10; const SPEEDS = [2, 5, 10, 30, 60];   // ×1 non serve: è il tempo reale del LIVE
 $('bspeed').addEventListener('click', () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; $('bspeed').textContent = '×' + speed; });
-// riproduzione avanti (▶︎) e indietro (◀︎), come un film; si ferma toccando di nuovo lo stesso bottone
-let playDir = 1;
-function stopPlay(){ clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎'; $('brev').textContent = '◀︎'; }
+// riproduzione (▶︎), si ferma toccando di nuovo il bottone; per tornare indietro si scorre la barra
+const playDir = 1;
+function stopPlay(){ clearInterval(playTimer); playTimer = null; $('bplay').textContent = '▶︎'; }
 function startPlay(dir){
-  const same = playTimer && playDir === dir;
+  const same = !!playTimer;
   stopPlay();
   if (same) return;                                                 // stesso bottone: pausa
-  playDir = dir;
-  let t = mode === 'live' ? nowS() - (dir > 0 ? 3600 : 60) : replayT;
-  (dir > 0 ? $('bplay') : $('brev')).textContent = '❚❚';
+  let t = mode === 'live' ? nowS() - 3600 : replayT;
+  $('bplay').textContent = '❚❚';
   setT(t, true); prefetch(t, dir);
   // la riproduzione riparte sempre dal momento attuale del replay: se sposti la barra mentre va, continua da lì
   playTimer = setInterval(() => {
@@ -1600,7 +1611,6 @@ function startPlay(dir){
   }, 250);
 }
 $('bplay').addEventListener('click', () => startPlay(1));
-$('brev').addEventListener('click', () => startPlay(-1));
 let dragT = false;
 for (const ev of ['pointerdown', 'touchstart', 'mousedown']) $('trange').addEventListener(ev, () => { dragT = true; }, {passive:true});
 for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'change']) $('trange').addEventListener(ev, () => { dragT = false; }, {passive:true});
