@@ -47,6 +47,8 @@ input.grow{flex:1}
 #info{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:16px}
 #info div{background:#fff;border-radius:12px;padding:14px 16px;max-width:430px;font-size:14px;line-height:1.4}
 #info h2{margin:0 0 6px;font:600 20px "Barlow Condensed"}
+.lastlbl{font:600 12px Barlow;color:#b00020;border:1px solid #d62828}
+.lastlbl.ipo{color:#a85500;border-color:#e07a00}
 .pin{width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid #fff}
 .leaflet-bottom{bottom:var(--ph,0px)}
 /* rilievo: nomi di cime, passi e paesi (come sulla mappa principale) */
@@ -75,7 +77,7 @@ input.grow{flex:1}
 <body>
 <div id="map"></div>
 <button id="brand" title="Cambia mappa">Voli<b>Amo</b><small>Archivio 7 giorni</small></button>
-<span id="ver">ⓘ Info · v1.1</span>
+<span id="ver">ⓘ Info · v1.3</span>
 
 <div id="panel">
   <div class="row" id="keyrow">
@@ -86,7 +88,7 @@ input.grow{flex:1}
 
   <div id="pane-v">
     <div class="row">
-      <input id="q" class="grow" placeholder="Matricola, sigla o ID FLARM (es. HB-1234, TI, DDA5BA)" autocapitalize="characters">
+      <input id="q" class="grow" placeholder="Matricola, sigla, ID FLARM o codice ICAO (es. HB-2314, TI, 4B4DB1)" autocapitalize="characters">
     </div>
     <div class="row">
       <label>Ultimi</label>
@@ -112,6 +114,7 @@ input.grow{flex:1}
     <div id="pnow"></div>
     <canvas id="prof"></canvas>
     <div class="pctl"><button id="pbtn" type="button" aria-label="Riproduci">▶︎</button><button id="pspd" type="button" aria-label="Velocità">×10</button><input id="pr" type="range" min="0" max="1000" value="0"></div>
+    <div class="small" id="prng" style="display:flex;justify-content:space-between"></div>
   </div>
   <div id="out"></div>
 </div>
@@ -122,13 +125,13 @@ input.grow{flex:1}
   <p>Non viene registrato niente dalle <b>22 alle 7</b>. Chi nel registro OGN ha chiesto di non essere tracciato non compare.</p>
   <p>L'archivio è privato: senza la chiave non si vede niente, e la mappa pubblica continua a mostrare i dati OGN solo per 24 ore. Non condividere la chiave né i dati oltre le 24 ore.</p>
   <p>Tocca un volo nell'elenco: lo puoi <b>riguardare come un filmato</b>, con ▶︎ o scorrendo la barra avanti e indietro; sotto vedi la quota e il terreno. Toccando la scritta VoliAmo cambi carta (OpenStreetMap / rilievo con i nomi delle cime).</p>
-  <p class="small">v1.1 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
+  <p class="small">v1.3 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
   <div class="btns"><button onclick="info.style.display='none'">Chiudi</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '1.1';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
+const APP_VER = '1.3';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
 const API = 'https://voliamo.matthews-pellegrini.workers.dev';
 const $ = id => document.getElementById(id);
 const info = $('info');
@@ -324,8 +327,15 @@ async function searchAircraft(text, win) {
   say('Cerco nel registro…');
   try { await loadDdb(); } catch (e) { /* senza registro si cerca solo per ID */ }
   let cand = (ddb || []).filter(d => norm(d.reg) === t || d.hex === t || norm(d.cn) === t);
+  // codice ICAO (transponder) o ID FLARM scritto direttamente: 6 caratteri esadecimali
   if (!cand.length && /^[0-9A-F]{6}$/.test(t)) cand = [{ hex: t, reg: '', cn: '', model: '', tracked: true, identified: true }];
-  if (!cand.length) return say('Nessun velivolo con questo nome nel registro OGN. Prova con l\'ID FLARM (6 caratteri, es. DDA5BA).', true);
+  // matricola che non è nel registro OGN (es. aereo a motore con solo il transponder): si cerca il suo codice ICAO
+  if (!cand.length) {
+    say('Non è nel registro OGN: cerco il codice ICAO della matricola…');
+    const hx = await icaoOfReg(text);
+    if (hx) cand = [{ hex: hx, reg: String(text).toUpperCase().trim(), cn: '', model: '', tracked: true, identified: true }];
+  }
+  if (!cand.length) return say('Non trovo questa matricola né nel registro OGN né tra gli aerei in volo adesso. Scrivi il <b>codice ICAO</b> del transponder (6 caratteri, es. 4B4DB1: lo trovi su ADS-B Exchange o Flightradar24) oppure l\'ID FLARM.', true);
   cand = cand.filter(d => d.tracked);
   if (!cand.length) return say('Il pilota ha chiesto nel registro OGN di non essere tracciato: nessun dato.', true);
   if (cand.length > 1 && !cand.some(d => d.hex === t || norm(d.reg) === t)) {
@@ -337,6 +347,23 @@ async function searchAircraft(text, win) {
   loadTrack(exact.hex, win);
 }
 
+// matricola → codice ICAO: adsb.lol lo sa se il velivolo trasmette adesso (o da poco)
+async function icaoOfReg(reg){
+  const r0 = String(reg || '').toUpperCase().trim().replace(/\s+/g, '');
+  const forms = [...new Set([r0, r0.replace(/^([A-Z]{1,2})(\d)/, '$1-$2'), r0.replace(/^(HB|D|F|I|OE|G)([A-Z0-9]{3,4})$/, '$1-$2')])];
+  for (const f of forms) {
+    try { const j = await (await fetch(`https://api.adsb.lol/v2/reg/${encodeURIComponent(f)}`)).json(); const a = (j.ac || [])[0]; if (a && a.hex) return String(a.hex).toUpperCase(); } catch (e) {}
+  }
+  return null;
+}
+// dati del velivolo da un codice ICAO (matricola, tipo), quando non è nel registro OGN
+async function hexInfo(hex){
+  try {
+    const j = await (await fetch(`https://hexdb.io/api/v2/aircraft/${hex}`)).json();
+    const find = (o, rx) => { for (const [k, v] of Object.entries(o || {})) { if (rx.test(k) && typeof v === 'string' && v) return v; if (v && typeof v === 'object') { const x = find(v, rx); if (x) return x; } } return ''; };
+    return { reg: find(j, /^registration$|^reg/i), type: [find(j, /manufacturer/i), find(j, /^type$|model/i)].filter(Boolean).join(' '), owner: find(j, /owner|operator$/i) };
+  } catch (e) { return null; }
+}
 async function loadTrack(hex, win) {
   say('Cerco nell\'archivio…');
   const now = Math.floor(Date.now() / 1000);
@@ -344,8 +371,9 @@ async function loadTrack(hex, win) {
   let j; try { j = await api(`/archivio/cerca?hex=${hex}&da=${da}&a=${a}`); } catch (e) { return say(e.message, true); }
   layer.clearLayers(); stopPlay(); $('play').classList.remove('on'); playLayer.clearLayers();
   const d = ddbHex(hex);
-  const title = d && d.identified ? [d.reg, d.cn && '(' + d.cn + ')'].filter(Boolean).join(' ') || hex : (j.meta && (j.meta[2] || j.meta[3])) || hex;
-  const model = d && d.identified ? d.model : j.meta ? j.meta[1] : '';
+  let title = d && d.identified ? [d.reg, d.cn && '(' + d.cn + ')'].filter(Boolean).join(' ') || hex : (j.meta && (j.meta[2] || j.meta[3])) || hex;
+  let model = d && d.identified ? d.model : j.meta ? j.meta[1] : '';
+  if (!d && (title === hex || !model)) { const hi = await hexInfo(hex); if (hi) { if (title === hex && hi.reg) title = hi.reg; if (!model) model = [hi.type, hi.owner].filter(Boolean).join(' · '); } }
   if (!j.pts.length && !j.gnd.length) return out.innerHTML = `<div class="card"><h3>${title}</h3><div class="msg">Nessuna posizione nell'archivio tra ${fmt(j.da)} e ${fmt(j.a)}.</div><div class="small">ID ${hex}. Ricorda: niente registrazioni dalle 22 alle 7, e solo dove c'è copertura OGN.</div></div>`;
   // punti impossibili (quota oltre 20 km, salti che richiederebbero più di 1300 km/h): via, spesso sono posizioni MLAT sbagliate
   const pts = [];
@@ -369,7 +397,9 @@ async function loadTrack(hex, win) {
   j.gnd.forEach(g => { L.circleMarker([g[1], g[2]], { radius: 4, color: '#666', weight: 1, fillColor: '#999', fillOpacity: .8 }).bindTooltip('Fermo ' + fmt(g[0]) + ' · ' + g[3] + ' m').addTo(layer); bounds.push([g[1], g[2]]); });
   const L0 = j.last;
   if (L0) {
-    L.marker([L0.lat, L0.lon], { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) }).addTo(layer);
+    // ultimo punto sicuro di questo velivolo: sempre in evidenza, con ora, quota e velocità
+    L.marker([L0.lat, L0.lon], { zIndexOffset: 900, icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) })
+      .bindTooltip(`<b>Ultimo punto</b> ${fmt(L0.t)}<br>${L0.alt} m${L0.fermo ? ' · fermo' : ` · ${L0.spd} km/h`}`, { permanent: true, direction: 'right', offset: [10, 0], className: 'lastlbl' }).addTo(layer);
     L.circle([L0.lat, L0.lon], { radius: 300, color: '#d62828', weight: 1, fillOpacity: .08 }).addTo(layer);
   }
   if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
@@ -389,8 +419,12 @@ async function loadTrack(hex, win) {
     $('cp').onclick = () => navigator.clipboard?.writeText(ll).then(() => $('cp').textContent = 'Copiate ✓');
     $('zoomlast').onclick = () => map.setView([L0.lat, L0.lon], 14);
   }
-  out.querySelectorAll('.flt').forEach(el => el.onclick = () => { const f = flights[+el.dataset.k]; map.fitBounds(f.map(p => [p[1], p[2]]), { padding: [30, 30], maxZoom: 14 }); openPlay(f); });
-  if (flights.length) openPlay(flights[flights.length - 1], true);   // l'ultimo volo è subito pronto da riguardare
+  // la riproduzione copre TUTTO il periodo trovato; toccando un volo la barra salta al suo inizio
+  if (j.pts.length) openPlay(j.pts, true);
+  out.querySelectorAll('.flt').forEach(el => el.onclick = () => { const f = flights[+el.dataset.k]; map.fitBounds(f.map(p => [p[1], p[2]]), { padding: [30, 30], maxZoom: 14 }); stopPlay(); showAt(f[0][0]); $('play').scrollIntoView({ block: 'nearest' }); });
+  // incrocio dei dati: se il segnale si perde in volo, si cerca chi continua dallo stesso punto (stessa quota e velocità)
+  const lastFly = j.pts[j.pts.length - 1];
+  if (lastFly && !(L0 && L0.fermo && L0.t >= lastFly[0])) findContinuation(hex, j.pts);
 }
 
 // ---- chi è passato vicino a un punto ----
@@ -492,8 +526,9 @@ async function terrainAt(la, lo){
 }
 function openPlay(f, quiet){
   stopPlay();
-  PF = { pts: f, t0: f[0][0], t1: f[f.length - 1][0], gnd: null };
+  PF = { pts: f, t0: f[0][0], t1: f[f.length - 1][0], gnd: null, n0: f.length };
   pT = PF.t1;                                                     // si parte dalla fine (ultima posizione)
+  $('prng').innerHTML = `<span>${fmt(PF.t0)}</span><span>scorri la barra o il profilo per rivedere il volo</span><span>${fmt(PF.t1)}</span>`;
   $('play').classList.add('on'); fit();
   playLayer.clearLayers();
   const col = '#0a3a8c', sh = shapeOf(curAc.cat, curAc.model);
@@ -508,22 +543,27 @@ function openPlay(f, quiet){
 // posizione al tempo t: fra il punto prima e quello dopo (scorrimento fluido)
 function posAt(t){
   const P = PF.pts; let lo = 0, hi = P.length - 1;
-  if (t <= P[0][0]) return { p: P[0], trk: brg(P[0], P[1] || P[0]) };
-  if (t >= P[hi][0]) return { p: P[hi], trk: brg(P[hi - 1] || P[hi], P[hi]) };
+  if (t <= P[0][0]) return { p: P[0], trk: brg(P[0], P[1] || P[0]), i: 0 };
+  if (t >= P[hi][0]) return { p: P[hi], trk: brg(P[hi - 1] || P[hi], P[hi]), i: hi };
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][0] <= t) lo = m; else hi = m; }
-  const a = P[lo], b = P[hi], k = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
-  return { p: [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, Math.round(a[3] + (b[3] - a[3]) * k), Math.round(a[4] + (b[4] - a[4]) * k), b[5], a[6]], trk: brg(a, b) };
+  const a = P[lo], b = P[hi];
+  if (b[0] - a[0] > 600) return { p: a, trk: brg(P[lo - 1] || a, a), i: lo, gap: b[0] };   // senza segnale: resta all'ultimo punto
+  const k = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 0;
+  return { p: [t, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, Math.round(a[3] + (b[3] - a[3]) * k), Math.round(a[4] + (b[4] - a[4]) * k), b[5], a[6]], trk: brg(a, b), i: lo };
 }
 const brg = (a, b) => (Math.atan2((b[2] - a[2]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI + 360) % 360;
 function showAt(t){
   if (!PF) return;
   pT = Math.max(PF.t0, Math.min(PF.t1, t));
-  const { p, trk } = posAt(pT);
+  const { p, trk, i, gap } = posAt(pT);
   pMk.setLatLng([p[1], p[2]]);
+  const ipo = i >= PF.n0;                                          // tratto ipotetico (altro velivolo che continua la traccia)
+  const el0 = pMk.getElement(); if (el0) el0.style.opacity = ipo ? .7 : 1;
   const el = pMk.getElement(); if (el) el.firstChild.style.transform = curAc.cat === 'para' ? '' : `rotate(${trk}deg)`;
   $('pr').value = Math.round((pT - PF.t0) / Math.max(1, PF.t1 - PF.t0) * 1000);
   const vz = +p[5] || 0;
   $('pnow').innerHTML = `<span>${new Date(pT * 1000).toLocaleTimeString('it-CH')}<small>${new Date(pT * 1000).toLocaleDateString('it-CH', {weekday:'short', day:'2-digit', month:'2-digit'})}</small></span>` +
+    (gap ? `<span style="color:var(--mut)">senza segnale<small>fino alle ${fmtH(gap)}</small></span>` : '') + (ipo ? `<span style="color:#e07a00">ipotesi<small>${esc(PF.contName || '')}</small></span>` : '') +
     `<span>${p[3]} m<small>quota</small></span><span style="color:${vz >= 0 ? '#0a8a2a' : 'var(--red)'}">${vz > 0 ? '+' : ''}${vz.toFixed ? vz.toFixed(1) : vz}<small>m/s</small></span><span>${p[4] ?? '–'}<small>km/h</small></span>`;
   drawProf();
 }
@@ -534,7 +574,10 @@ function drawProf(){
   const P = PF.pts, top = Math.max(...P.map(p => p[3]), ...(PF.gnd || []).map(x => x[1] || 0)) * 1.08 + 50;
   const X = t => (t - PF.t0) / Math.max(1, PF.t1 - PF.t0) * w, Y = a => h - 2 - Math.max(0, a) / top * (h - 6);
   if (PF.gnd) { g.beginPath(); g.moveTo(0, h); for (const [t, a] of PF.gnd) g.lineTo(X(t), Y(a || 0)); g.lineTo(w, h); g.closePath(); g.fillStyle = '#cdbf9f'; g.fill(); }
-  g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[3])) : g.moveTo(X(p[0]), Y(p[3]))); g.strokeStyle = '#0a3a8c'; g.lineWidth = 1.6; g.stroke();
+  const line = (arr, col, dash) => { g.beginPath(); let prev = null;
+    for (const p of arr) { if (!prev || p[0] - prev[0] > 600) g.moveTo(X(p[0]), Y(p[3])); else g.lineTo(X(p[0]), Y(p[3])); prev = p; }
+    g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = 1.6; g.stroke(); g.setLineDash([]); };
+  line(P.slice(0, PF.n0), '#0a3a8c'); if (P.length > PF.n0) line(P.slice(PF.n0 - 1), '#e07a00', [4, 3]);
   g.fillStyle = '#5b6b78'; g.font = '500 10px Barlow'; g.fillText(Math.round(top / 100) * 100 + ' m', 2, 10);
   const x = X(pT); g.strokeStyle = '#d62828'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
 }
@@ -545,7 +588,9 @@ $('pbtn').onclick = () => {
   if (pT >= PF.t1) pT = PF.t0;                                     // alla fine: riparte dall'inizio
   $('pbtn').textContent = '❚❚'; pLast = performance.now();
   pTimer = setInterval(() => {
-    const n = performance.now(); showAt(pT + (n - pLast) / 1000 * pSpeed); pLast = n;
+    const n = performance.now(); let t = pT + (n - pLast) / 1000 * pSpeed; pLast = n;
+    const g = posAt(t).gap; if (g) t = g;                          // i tratti senza segnale si saltano
+    showAt(t);
     if (pT >= PF.t1) stopPlay();
   }, 40);
 };
@@ -558,6 +603,74 @@ $('prof').addEventListener('pointerdown', e => { if (!PF) return; profDrag = tru
 $('prof').addEventListener('pointermove', e => { if (profDrag) showAt(profT(e)); });
 $('prof').addEventListener('pointerup', () => { profDrag = false; });
 addEventListener('resize', drawProf);
+
+/* ---- incrocio dei dati: chi continua la traccia quando il segnale si perde ----
+   Si cercano i velivoli passati vicino all'ultimo punto. Due casi:
+   1) "gemello": un altro apparecchio (es. transponder ADS-B o un secondo FLARM) che negli ultimi minuti volava nello
+      stesso punto, alla stessa quota e velocità → è lo stesso velivolo; la sua traccia continua quella cercata;
+   2) "ripresa": un velivolo che compare entro 15 minuti a una distanza raggiungibile, alla stessa quota (±300 m)
+      e con una velocità simile → possibile continuazione.
+   Si ripete fino a 3 volte. Tutto ciò che viene da qui è un'IPOTESI e si mostra tratteggiato in arancio. */
+async function findContinuation(hex, pts){
+  const tail = pts.filter(p => p[0] >= pts[pts.length - 1][0] - 600);
+  let last = pts[pts.length - 1], cur = hex, chain = [], used = new Set([hex]);
+  for (let hop = 0; hop < 3; hop++) {
+    let z; try { z = await api(`/archivio/zona?lat=${last[1].toFixed(5)}&lon=${last[2].toFixed(5)}&km=15&da=${last[0] - 900}&a=${last[0] + 1800}`); } catch (e) { return; }
+    const cand = (z.velivoli || []).filter(v => !used.has(v.hex) && v.ultimo > last[0] + 30 && (() => { const d = ddbHex(v.hex); return !d || d.tracked; })())
+      .sort((a, b) => a.dmin - b.dmin).slice(0, 8);
+    let best = null;
+    for (const v of cand) {
+      let t2; try { t2 = await api(`/archivio/cerca?hex=${v.hex}&da=${last[0] - 900}&a=${last[0] + 3 * 3600}`); } catch (e) { continue; }
+      const P = t2.pts.filter(p => p[3] < 20000); if (!P.length) continue;
+      // 1) gemello: punti allo stesso istante (±15 s) vicini (< 0,6 km) e alla stessa quota (< 300 m, GPS e barometrica differiscono)
+      let same = 0, tot = 0;
+      for (const p of (hop === 0 ? tail : [last])) {
+        const q = P.reduce((m, x) => Math.abs(x[0] - p[0]) < Math.abs(m[0] - p[0]) ? x : m, P[0]);
+        if (Math.abs(q[0] - p[0]) > 15) continue; tot++;
+        if (kmD(p[1], p[2], q[1], q[2]) < 0.6 && Math.abs(p[3] - q[3]) < 300) same++;
+      }
+      let score = null, why = '';
+      if (tot >= 2 && same / tot > .7) { score = 0; why = 'stesso punto, quota e velocità prima della perdita del segnale'; }
+      else {
+        // 2) ripresa: primo punto dopo la perdita
+        const f = P.find(p => p[0] > last[0]); if (!f) continue;
+        const dt = f[0] - last[0], d = kmD(last[1], last[2], f[1], f[2]), reach = (Math.max(last[4] || 0, 60) * 1.4) * dt / 3600 + 2;
+        const dz = Math.abs(f[3] - last[3]), vOk = !last[4] || !f[4] || Math.abs(f[4] - last[4]) < Math.max(40, last[4] * .4);
+        if (dt > 900 || d > reach || dz > 300 + dt * 2 || !vOk) continue;
+        score = dt / 900 + d / reach + dz / 600; why = `ricompare ${Math.round(dt / 60)} min dopo a ${d.toFixed(1)} km, ${dz} m di differenza di quota`;
+      }
+      if (best == null || score < best.score) best = { v, P, score, why, meta: t2.meta };
+    }
+    if (!best) break;
+    const after = best.P.filter(p => p[0] > last[0]);
+    if (!after.length) break;
+    chain.push({ hex: best.v.hex, src: best.v.src, why: best.why, pts: after, name: best.meta && (best.meta[2] || best.meta[3]) ? [best.meta[2] || best.meta[3], best.meta[1]].filter(Boolean).join(' ') + ' · ' + best.v.hex : nameOf(best.v.hex, best.v.src) });
+    used.add(best.v.hex); last = after[after.length - 1];
+    if (last[0] > Date.now() / 1000 - 120) break;
+  }
+  if (!chain.length) { out.insertAdjacentHTML('beforeend', `<div class="card small">Incrocio dei dati: nessun altro velivolo ha continuato la traccia dall'ultimo punto (stessa quota e velocità, entro 15 min e 15 km).</div>`); return; }
+  // disegno: tratteggio arancio, ultimo punto ipotetico in arancio
+  const all = [];
+  for (const c of chain) {
+    const ll = c.pts.map(p => [p[1], p[2]]);
+    L.polyline(ll, { color: '#e07a00', weight: 2.5, dashArray: '6 5', opacity: .95 }).addTo(layer);
+    all.push(...c.pts);
+  }
+  const E = all[all.length - 1];
+  L.circleMarker([E[1], E[2]], { radius: 8, color: '#e07a00', weight: 3, fillColor: '#fff', fillOpacity: 1 })
+    .bindTooltip(`<b>Ultimo punto possibile</b> ${fmt(E[0])}<br>${E[3]} m · ${E[4] ?? ''} km/h (ipotesi)`, { permanent: true, direction: 'right', offset: [10, 0], className: 'lastlbl ipo' }).addTo(layer);
+  // riproduzione: la traccia continua (tratto ipotetico)
+  if (PF) { PF.pts = PF.pts.concat(all.filter(p => p[0] > PF.t1)); PF.t1 = PF.pts[PF.pts.length - 1][0]; PF.contName = chain.map(c => c.name).join(' → ');
+    $('prng').innerHTML = `<span>${fmt(PF.t0)}</span><span>scorri la barra o il profilo per rivedere il volo</span><span>${fmt(PF.t1)}</span>`; showAt(pT); }
+  out.insertAdjacentHTML('afterbegin', `<div class="card" style="border-color:#e07a00"><h3 style="color:#e07a00">Possibile continuazione (incrocio dei dati)</h3>` +
+    chain.map(c => `<div class="small"><b>${esc(c.name)}</b>: ${esc(c.why)} · fino alle ${fmtH(c.pts[c.pts.length - 1][0])}</div>`).join('') +
+    `<div class="big" style="color:#e07a00;margin-top:4px">Ultimo punto possibile: ${fmt(E[0])} (${ago(E[0])})</div>
+    <div>${E[1].toFixed(5)}, ${E[2].toFixed(5)} · ${E[3]} m</div>
+    <div class="btns"><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${E[1]},${E[2]}">Google Maps</a>
+    <a target="_blank" rel="noopener" href="https://map.geo.admin.ch/?swisssearch=${E[1]},${E[2]}&zoom=10">swisstopo</a>
+    <button id="zoomipo">Vai</button></div><div class="small">È un'ipotesi: un velivolo diverso (o lo stesso con un altro apparecchio) che si trovava lì alla stessa quota e velocità.</div></div>`);
+  $('zoomipo').onclick = () => map.setView([E[1], E[2]], 13);
+}
 
 /* ---- aggiornamento automatico (iPhone: la pagina sulla schermata Home tiene la versione vecchia) ---- */
 async function checkUpdate(auto){
