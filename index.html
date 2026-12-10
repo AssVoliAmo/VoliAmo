@@ -291,7 +291,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -301,7 +301,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -2012,7 +2012,46 @@ const isTMG = hex => { const i = ddb.get(String(hex || '').toUpperCase()); retur
 // I FLARM anonimi (non registrati) possono essere aerei a motore impostati come "aliante": restano sulla carta ma non contano.
 // (finché il registro OGN non è ancora caricato si accetta tutto, per non avere la carta vuota all'apertura)
 const sureFree = hex => { const H = String(hex || '').toUpperCase(); return ddb.size === 0 || (ddb.has(H) && !isTMG(H)); };
-function addThermalEvent(e){ if (isTMG(e[1])) return; thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e); }
+/* alianti con motore (autodecollanti e "turbo": ASH-31 Mi, Arcus M, DG-808, Antares, Ventus cM, Discus bT…):
+   quando volano dritti e salgono può essere il motore, quindi per loro non contano le zone di potenziale (volo dritto);
+   le spirali sì, ma solo quando il motore è spento (vedi motorAt). */
+const SELF_RX = /(?:[\s\-\d]|\d[a-z]{1,2})(MI|M|E|T|TJ|TS|FES|DM|XLT|TOP)$|TURBO|\bFES\b|ANTARES|TAURUS|SILENT|DG[- ]?80[08]|1001 ?M|\bAPIS\b|ELEKTRO|\bSOLO\b|\bTJ\b/i;
+const isSelf = hex => { const i = ddb.get(String(hex || '').toUpperCase()); return !!(i && SELF_RX.test(String(i.model || '').trim())); };
+// motore acceso: hex -> istanti (s) in cui il worker o la pagina l'hanno visto salire "da manuale" col motore
+const motorSeen = new Map();
+function markMotor(hex, t){
+  const H = String(hex || '').toUpperCase(); if (!H) return;
+  const a = motorSeen.get(H) || []; if (!a.includes(t)) a.push(t); motorSeen.set(H, a);
+  for (const [k, e] of thEvents) if (String(e[1]).toUpperCase() === H && e[0] >= t - 600 && e[0] <= t + 60) thEvents.delete(k);   // le "termiche" dei 10 minuti prima erano il motore
+}
+const motorNear = (hex, t) => (motorSeen.get(String(hex || '').toUpperCase()) || []).some(m => t >= m - 600 && t <= m + 60);
+function addThermalEvent(e){
+  if (isTMG(e[1]) || motorNear(e[1], e[0])) return;
+  if (String(e[6]).endsWith('~') && isSelf(e[1])) return;
+  thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e);
+}
+// salita "da manuale" (quota quasi su una retta) = motore; discesa oltre 0,4 m/s = planata (motore spento)
+function fitHist(H){
+  let st = 0, sz = 0, stt = 0, stz = 0; const t0 = H[0][2];
+  for (const h of H) { const t = (h[2] - t0) / 1000; st += t; sz += h[3]; stt += t * t; stz += t * h[3]; }
+  const n = H.length, vz = (n * stz - st * sz) / Math.max(1e-6, n * stt - st * st), z0 = (sz - vz * st) / n;
+  let e = 0; for (const h of H) e += (h[3] - z0 - vz * (h[2] - t0) / 1000) ** 2;
+  return { vz, rms: Math.sqrt(e / n) };
+}
+function engineCheck(v, now){
+  if (v.cat !== 'glider') return false;
+  const H = v.hist.filter(h => now - h[2] < 61000 && h[3] != null);
+  if (H.length >= 30 && H[H.length - 1][2] - H[0][2] >= 40000) {
+    const f = fitHist(H), spd = (v.spd || 0);
+    if (f.vz >= 0.8 && f.rms < 4 && spd >= 90) { v.motorAt = now; markMotor(v.hex || v.id, Math.round(now / 1000)); return true; }
+  }
+  if (v.motorAt) {
+    const G = v.hist.filter(h => now - h[2] < 31000 && h[3] != null);
+    if (G.length >= 15 && G[G.length - 1][2] - G[0][2] >= 20000 && fitHist(G).vz < -0.4) v.motorAt = 0;   // plana: motore spento
+    else if (now - v.motorAt < 3 * 3600000) return true;
+  }
+  return false;
+}
 async function loadThermals(force){
   if (!proxyBase() || !histOK) return;
   const ref = mode === 'live' ? 0 : Math.round(replayT / 300) * 300;
@@ -2020,6 +2059,7 @@ async function loadThermals(force){
   thLoadedFor = ref;
   try {
     const d = await getJSONorText(`${proxyBase()}/thermals?h=3${ref ? '&t=' + (ref + 300) : ''}`);
+    for (const [h, t] of d.motor || []) markMotor(h, t);
     for (const e of d.ev || []) addThermalEvent(e);
     drawThermals();
   } catch (e) {}
@@ -2072,6 +2112,7 @@ function detectLocal(){
   const now = Date.now();
   for (const v of ac.values()) {
     if (!['glider','para','hang'].includes(v.cat) || v.anon || !v.hist || v.hist.length < 15) continue;
+    if (engineCheck(v, now)) continue;                                  // motore acceso: niente termiche
     if (now - (thLastLocal.get(v.id) || 0) < 30000) continue;
     const H = v.hist.filter(h => now - h[2] < 75000);
     if (H.length < 15) continue;
