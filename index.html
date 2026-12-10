@@ -294,7 +294,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -304,7 +304,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.2';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.3';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -2184,7 +2184,7 @@ function drawLift(){
   // sotto zero è "galleggiamento" (perde poco: sfumato chiaro), sopra zero è ascendenza (colore pieno)
   // grandezza dei riquadri: ~650 m da vicino; da lontano almeno ~40 pixel, così le zone vicine diventano una sola macchia
   const z = map.getZoom(), cLat = map.getCenter().lat;
-  const mpp0 = 40075016 * Math.cos(cLat * Math.PI / 180) / (256 * 2 ** z), F = Math.max(1, 56 * mpp0 / 650);
+  const mpp0 = 40075016 * Math.cos(cLat * Math.PI / 180) / (256 * 2 ** z), F = Math.max(1, 24 * mpp0 / 650);
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
@@ -2194,25 +2194,32 @@ function drawLift(){
     const val = straight ? e[4] - 1.0 : e[4];
     const w = (age < 1800 ? 1 : Math.max(.25, 1 - (age - 1800) / (TH_KEEP - 1800) * .75)) * (straight ? .7 : 1);
     const k = Math.round(e[2] / (0.006 * F)) + ':' + Math.round(e[3] / (0.0085 * F));
-    let c = cells.get(k); if (!c) cells.set(k, c = {la:0, lo:0, w:0, sum:0, n:0});
+    let c = cells.get(k); if (!c) cells.set(k, c = {la:0, lo:0, w:0, sum:0, n:0, a0:90, a1:-90, o0:180, o1:-180});
+    c.a0 = Math.min(c.a0, e[2]); c.a1 = Math.max(c.a1, e[2]); c.o0 = Math.min(c.o0, e[3]); c.o1 = Math.max(c.o1, e[3]);
     c.la += e[2] * w; c.lo += e[3] * w; c.w += w; c.sum += val * w; c.n++;
   }
-  const list = [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w, n:c.n, val:c.sum / c.w}));
+  const list = [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w, n:c.n, val:c.sum / c.w, dy:(c.a1 - c.a0) * 111200, dx:(c.o1 - c.o0) * 111200 * Math.cos(c.la / c.w * Math.PI / 180)}));
   liftLegend(list.length > 0);
   // prima il galleggiamento (sotto), poi le ascendenze dalla più debole alla più forte (sopra)
   for (const c of list.sort((a, b) => a.val - b.val)) {
     const p = map.latLngToContainerPoint([c.la, c.lo]);
     const mpp = 40075016 * Math.cos(c.la * Math.PI / 180) / (256 * 2 ** z);           // metri per pixel
     const float = c.val < 0.3;
-    const r = F > 1 ? Math.max(14, 650 * F / mpp * .7) : Math.max(float ? 11 : 9, Math.min(95, (float ? 850 : 650) / mpp));
+    // grandezza vera: dove sono passati i piloti (estensione dei punti) + ~350 m di margine, a forma di ovale.
+    // Da lontano mai più di metà riquadro, da vicino al massimo 70 pixel; minimo 7–9 pixel per vederla.
+    const cap = F > 1 ? 650 * F / mpp * .5 : 70, mn = F > 1 ? 7 : 9;
+    const rx = Math.max(mn, Math.min(cap, (c.dx / 2 + (float ? 450 : 350)) / mpp)), ry = Math.max(mn, Math.min(cap, (c.dy / 2 + (float ? 450 : 350)) / mpp));
+    const r = Math.max(rx, ry), rmin = r / 2.2;   // ovale, ma mai una striscia sottile
+    const rx2 = Math.max(rx, rmin), ry2 = Math.max(ry, rmin);
     if (p.x < -r || p.y < -r || p.x > sz.x + r || p.y > sz.y + r) continue;
     const conf = Math.min(1, .45 + .15 * c.n) * Math.min(1, .5 + c.w);
     const rgb = hexRgb(liftColor(c.val));
     const a0 = float ? .30 * conf : Math.min(.92, (.62 + .06 * c.val) * conf);
-    const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    g.save(); g.translate(p.x, p.y); g.scale(rx2 / r, ry2 / r);   // ovale
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
     if (float) { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     else { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.45, `rgba(${rgb},${(a0 * .8).toFixed(2)})`); gr.addColorStop(.8, `rgba(${rgb},${(a0 * .3).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
-    g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+    g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
   }
   driftArrows(g, list, ref, F);
 }
