@@ -78,7 +78,7 @@ input.grow{flex:1}
 <body>
 <div id="map"></div>
 <button id="brand" title="Cambia mappa">Voli<b>Amo</b><small>Archivio 7 giorni</small></button>
-<span id="ver">ⓘ Info · v1.5</span>
+<span id="ver">ⓘ Info · v1.6</span>
 
 <div id="panel">
   <div class="row" id="keyrow">
@@ -126,13 +126,13 @@ input.grow{flex:1}
   <p>Non viene registrato niente dalle <b>22 alle 7</b>. Chi nel registro OGN ha chiesto di non essere tracciato non compare.</p>
   <p>L'archivio è privato: senza la chiave non si vede niente, e la mappa pubblica continua a mostrare i dati OGN solo per 24 ore. Non condividere la chiave né i dati oltre le 24 ore.</p>
   <p>Tocca un volo nell'elenco: lo puoi <b>riguardare come un filmato</b>, con ▶︎ o scorrendo la barra avanti e indietro; sotto vedi la quota e il terreno. Toccando la scritta VoliAmo cambi carta (OpenStreetMap / rilievo con i nomi delle cime).</p>
-  <p class="small">v1.5 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
+  <p class="small">v1.6 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
   <div class="btns"><button onclick="info.style.display='none'">Chiudi</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '1.5';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
+const APP_VER = '1.6';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
 const API = 'https://voliamo.matthews-pellegrini.workers.dev';
 const $ = id => document.getElementById(id);
 const info = $('info');
@@ -234,9 +234,27 @@ function peakCell(ci, cj){
   peakCells.set(key, pr);
   return pr;
 }
-// importanza di un nome: le città prima, poi le cime più alte e più conosciute (per le cime x[5] = voli
-// XContest partiti lì: Cimetta, Monte Generoso, Niesen… passano davanti a cime più alte ma sconosciute), poi passi e paesi
-const nmRank = x => x[4] === 2 ? 9000 : x[4] === 3 ? 3600 + Math.min(1000, x[5] / 20) : x[4] === 4 ? 900 + Math.min(1500, x[5] / 2) : x[4] === 1 ? x[3] - 500 : x[3] + 350 * Math.log10(1 + (x[5] || 0));
+/* come la carta di swisstopo: da lontano i paesi di fondovalle e le località conosciute, poche cime (solo le più alte
+   e famose); più ci si avvicina, più compaiono i nomi delle montagne e dei paesi piccoli. */
+const FAMOUS = new Set(('Locarno,Bellinzona,Lugano,Mendrisio,Chiasso,Biasca,Faido,Airolo,Ascona,Cevio,Giornico,Olivone,Acquarossa,Magadino,' +
+  'Cadenazzo,Giubiasco,Tesserete,Agno,Ponte Tresa,Morcote,Brissago,Bignasco,Fusio,Sonogno,Bosco/Gurin,' +
+  'Brig,Visp,Sion,Sierre,Martigny,Monthey,Zermatt,Saas-Fee,Saas Fee,Leukerbad,Verbier,Crans-Montana,Fiesch,Münster,Ulrichen,Täsch,Randa,Grächen,Raron,Naters,Simplon,Gondo,Arolla,Evolène,Zinal,Champéry,' +
+  'Chur,Davos,St. Moritz,Samedan,Pontresina,Scuol,Zernez,Poschiavo,Thusis,Ilanz,Disentis/Mustér,Disentis,Flims,Laax,Arosa,Lenzerheide,Klosters,Splügen,San Bernardino,Mesocco,Roveredo,Maloja,Bivio,Vals,Savognin,Sedrun,' +
+  'Interlaken,Grindelwald,Lauterbrunnen,Wengen,Mürren,Meiringen,Frutigen,Kandersteg,Adelboden,Lenk,Zweisimmen,Gstaad,Saanen,Spiez,Thun,Brienz,Innertkirchen,Guttannen,' +
+  'Andermatt,Altdorf,Göschenen,Hospental,Realp,Wassen,Engelberg,Sarnen,Stans,Schwyz,Brunnen,Glarus,Linthal,Elm,Luzern,Bern,Zürich,Genève,Lausanne,Montreux,Aigle,' +
+  'Domodossola,Verbania,Stresa,Omegna,Varese,Como,Lecco,Sondrio,Chiavenna,Bormio,Livigno,Tirano,Aosta,Courmayeur,Breuil-Cervinia,Macugnaga,Alagna Valsesia,Luino,Menaggio,Bellagio,Chamonix-Mont-Blanc,Chamonix').split(','));
+const nmRank = (x, z) => {
+  const k = x[4], fam = k >= 2 && FAMOUS.has(x[2]);
+  if (k === 2) return 10000;                                                  // città
+  if (k === 3 || fam) return 7000 + Math.min(1000, (x[5] || 0) / 20);         // cittadine e località conosciute
+  if (k === 4) return z <= 9 ? -1e9 : z === 10 ? 1500 : 2600;                 // paesi piccoli: solo da vicino
+  const fame = 350 * Math.log10(1 + (x[5] || 0)), ele = x[3] || 0;
+  if (k === 1) return z <= 10 ? -1e9 : ele - 500;                             // passi: da zoom 11
+  // cime: da lontano solo le più alte e famose (4000 o tante partenze in parapendio), da vicino tutte
+  if (z <= 9) return ele >= 4000 || fame > 900 ? ele + fame - 1200 : -1e9;
+  if (z === 10) return ele >= 3000 || fame > 700 ? ele + fame - 800 : -1e9;
+  return ele + fame;
+};
 let peakSeq = 0;
 async function peaksDraw(){
   const my = ++peakSeq, z = map.getZoom();
@@ -255,12 +273,15 @@ async function peaksDraw(){
   if (my !== peakSeq) return;
   peakLayer.clearLayers();
   // dal più importante; un nome solo per riquadro di ~125×34 pixel (circa il 30% di nomi in meno), così la carta resta leggera
-  const pb = b.pad(0.05), taken = [], W = 125, H = 34;
-  const list = all.filter(x => x[0] > pb.getSouth() && x[0] < pb.getNorth() && x[1] > pb.getWest() && x[1] < pb.getEast()).sort((a, c) => nmRank(c) - nmRank(a));
+  const pb = b.pad(0.05), taken = [];
+  const list = all.filter(x => x[0] > pb.getSouth() && x[0] < pb.getNorth() && x[1] > pb.getWest() && x[1] < pb.getEast()).map(x => [x, nmRank(x, z)]).filter(q => q[1] > -1e8).sort((a, c) => c[1] - a[1]).map(q => q[0]);
   for (const x of list) {
     const pt = map.latLngToContainerPoint([x[0], x[1]]);
-    if (taken.some(t => Math.abs(t.x - pt.x) < W && Math.abs(t.y - pt.y) < H)) continue;
-    taken.push(pt);
+    // riquadro della scritta (larghezza secondo il testo): i paesi sono centrati sul punto, le cime partono dal triangolo
+    const wTxt = (x[2].length + (x[4] < 2 && x[3] ? 5 : 0)) * 6.2 + 10, rc = x[4] >= 2 ? [pt.x - wTxt / 2, pt.y - 11, pt.x + wTxt / 2, pt.y + 11] : [pt.x - 8, pt.y - 11, pt.x + wTxt, pt.y + 11];
+    const pad = 4;                                                          // un po' d'aria fra le scritte
+    if (taken.some(t => t[0] < rc[2] + pad && t[2] > rc[0] - pad && t[1] < rc[3] + pad && t[3] > rc[1] - pad)) continue;
+    taken.push(rc);
     const html = x[4] >= 2 ? `<div class="plnm pl${x[4]}">${esc(x[2])}</div>`
       : `<div class="pk${x[4] ? ' ps' : ''}"><i>${x[4] ? '⌣' : '▲'}</i><span>${esc(x[2])}${x[3] ? ' <small>' + x[3] + '</small>' : ''}</span></div>`;
     L.marker([x[0], x[1]], {pane:'peaks', interactive:false, keyboard:false, icon:L.divIcon({html, className:'', iconSize:[0, 0]})}).addTo(peakLayer);
