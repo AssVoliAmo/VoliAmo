@@ -294,7 +294,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -304,7 +304,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.3';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.5';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -797,7 +797,7 @@ async function tick2(){
       liveOK = true; lastErr = {ogn:d.ognErr, adsb:d.adsbErr, src:d.ognSrc, asrc:d.adsbSrc};
       o = d.ogn != null ? {status:'fulfilled', value:parseOGN(d.ogn)} : {status:'rejected'};
       a = d.adsb != null ? {status:'fulfilled', value:parseADSB(d.adsb)} : {status:'rejected'};
-      if (d.adsb == null) browserFi(c.lat, c.lng, nm, true);                    // il worker non ha ADS-B: lo prende il browser
+      if (d.adsb == null || d.adsbSrc === 'fuori zona') browserFi(c.lat, c.lng, nm, true);   // il worker non ha ADS-B (o la carta è fuori dalle Alpi): lo prende il browser
       else if (!/\+ (adsb\.fi|airplanes\.live)/.test(d.adsbSrc || '')) browserFi(c.lat, c.lng, nm); else fiState = '';
     } catch (e) {
       if (/HTTP 4\d\d/.test(e.message)) liveOK = false;            // worker vecchio senza /live: usa i percorsi separati
@@ -1278,12 +1278,20 @@ async function select(v){
   selRefresh();
   if (v.src === 'ADS-B' && isHex(v.hex) && mode === 'live') fullFlight(v);
 }
-/* volo intero dal decollo (aerei con transponder): OpenSky Network, traccia del volo in corso.
-   Gratis, circa 100 richieste al giorno per telefono/PC; si tiene in memoria 5 minuti per velivolo. */
+/* volo intero dal decollo (aerei con transponder): prima adsb.lol (traccia del giorno, una posizione ogni pochi secondi,
+   anche fuori dalle Alpi, tramite il worker), altrimenti OpenSky Network. Si tiene in memoria 1 minuto per velivolo. */
 const osCache = new Map();
 async function fullFlight(v){
   const hex = v.hex.toLowerCase(), c = osCache.get(hex);
-  let path = c && Date.now() - c.at < 5 * 60000 ? c.path : null;
+  let path = c && Date.now() - c.at < 60000 ? c.path : null, src = c?.src || 'OpenSky Network';
+  if (!path && proxyBase()) {
+    try {
+      const j = await getJSONorText(`${proxyBase()}/trace?hex=${hex}&h=12`, false, 12000);
+      let last = null;
+      path = (j.pts || []).map(p => { if (isFinite(p[3]) && p[3] != null) last = p[3]; return [p[0], p[1], p[2], p[3] != null ? p[3] : (last ?? elevSync(p[1], p[2]) ?? 0)]; });
+      if (path.length) { src = 'adsb.lol'; osCache.set(hex, {at:Date.now(), path, src}); } else path = null;
+    } catch (e) { path = null; }
+  }
   if (!path) {
     try {
       const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
@@ -1291,7 +1299,7 @@ async function fullFlight(v){
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       path = (j.path || []).filter(p => isFinite(p[1]) && isFinite(p[2])).map(p => [p[0], p[1], p[2], isFinite(p[3]) ? p[3] : NaN]);
-      osCache.set(hex, {at:Date.now(), path});
+      osCache.set(hex, {at:Date.now(), path, src:'OpenSky Network'});
     } catch (e) { return; }                                   // non disponibile: resta la traccia nostra
   }
   if (!sel || sel.hex !== v.hex || !path.length) return;
@@ -1300,9 +1308,9 @@ async function fullFlight(v){
   if (!add.length) return;
   for (const p of add) if (!isFinite(p[3])) p[3] = add.find(q => isFinite(q[3]))?.[3] ?? v.alt;
   sel.hist = add.concat(sel.hist);
-  sel.long = true;                                          // i punti OpenSky possono distare fino a 15 minuti
+  sel.long = src !== 'adsb.lol';                            // i punti OpenSky possono distare fino a 15 minuti
   selRefresh();
-  if (!sel.cur) $('btip').textContent = 'volo intero dal decollo · OpenSky Network';
+  if (!sel.cur) $('btip').textContent = 'volo intero dal decollo · ' + src;
 }
 // unisce lo storico del server con le posizioni viste da quando la pagina è aperta, e tiene solo l'ultimo volo
 function selRefresh(){
@@ -2183,8 +2191,10 @@ function drawLift(){
   // forza = salita di chi gira; in volo dritto = aria che sale meno ~1 m/s (la discesa che avrebbe girando):
   // sotto zero è "galleggiamento" (perde poco: sfumato chiaro), sopra zero è ascendenza (colore pieno)
   // grandezza dei riquadri: ~650 m da vicino; da lontano almeno ~40 pixel, così le zone vicine diventano una sola macchia
-  const z = map.getZoom(), cLat = map.getCenter().lat;
-  const mpp0 = 40075016 * Math.cos(cLat * Math.PI / 180) / (256 * 2 ** z), F = Math.max(1, 24 * mpp0 / 650);
+  // la griglia dipende SOLO dallo zoom (latitudine fissa 46°, grandezze a raddoppi): spostando la carta
+  // le ascendenze restano raggruppate sempre allo stesso modo, nello stesso punto
+  const z = map.getZoom();
+  const mpp0 = 40075016 * Math.cos(46 * Math.PI / 180) / (256 * 2 ** Math.round(z)), F = Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, 24 * mpp0 / 650))));
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
