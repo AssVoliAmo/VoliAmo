@@ -291,7 +291,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v12.9</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -301,7 +301,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '12.9';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1346,20 +1346,14 @@ function altColor(a){
   return 'rgb(' + ALT_STOPS[ALT_STOPS.length-1][1].join(',') + ')';
 }
 const trackRenderer = L.canvas({padding:0.3});
+const TRACK_COL = '#e8431c';   // colore della traccia e della quota nel grafico (come GlideTracker)
 function drawSel(){
   selLayer.clearLayers();
   if (!sel) { $('baro').hidden = true; return; }
   const P = sel.pts;
   if (P.length > 1) {
-    // una linea semplice e sottile, colorata secondo la quota (tratti con lo stesso colore uniti in una linea)
-    const ll = P.map(p => [p[1], p[2]]);
-    let seg = [ll[0]], col = altColor(P[0][3]);
-    for (let i = 1; i < P.length; i++) {
-      const c = altColor((P[i-1][3] + P[i][3]) / 2);
-      if (c !== col && seg.length > 1) { selLayer.addLayer(L.polyline(seg, {renderer:trackRenderer, color:col, weight:2, opacity:1, interactive:false, lineCap:'round', lineJoin:'round'})); seg = [ll[i-1]]; }
-      col = c; seg.push(ll[i]);
-    }
-    if (seg.length > 1) selLayer.addLayer(L.polyline(seg, {renderer:trackRenderer, color:col, weight:2, opacity:1, interactive:false, lineCap:'round', lineJoin:'round'}));
+    // una linea semplice e sottile, rosso-arancio come GlideTracker: si vede bene su ogni carta
+    selLayer.addLayer(L.polyline(P.map(p => [p[1], p[2]]), {renderer:trackRenderer, color:TRACK_COL, weight:2.2, opacity:1, interactive:false, lineCap:'round', lineJoin:'round'}));
   }
   drawBaro();
 }
@@ -1441,11 +1435,12 @@ function drawBaro(){
   const grid = [top, Math.round(top / 2)].map(a => `<line x1="${L0}" x2="${W - R0}" y1="${y(a)}" y2="${y(a)}" stroke="currentColor" stroke-opacity=".15"/>` +
     `<text x="${L0 - 6}" y="${y(a) + 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${fmtAlt(a)}</text>`).join('');
   const G = sel.ground && sel.ground.length > 1 ? sel.ground.filter(q => q[0] >= t0 && q[0] <= t1) : [];
-  const terrain = G.length > 1 ? `<path d="${G.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)},${y(Math.max(aMin, q[1])).toFixed(1)}`).join('')}L${x(G[G.length-1][0])},${y(aMin)}L${x(G[0][0])},${y(aMin)}Z" fill="#b08a5a" fill-opacity=".35" stroke="#8a6a3c" stroke-opacity=".6" stroke-width="1"/>` : '';
+  // terreno come GlideTracker: marrone chiaro pieno con il bordo marrone; fra terreno e quota nessun colore
+  const terrain = G.length > 1 ? `<path d="${G.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)},${y(Math.max(aMin, q[1])).toFixed(1)}`).join('')}L${x(G[G.length-1][0])},${y(aMin)}L${x(G[0][0])},${y(aMin)}Z" fill="#c9a77c" fill-opacity=".55" stroke="#8a6438" stroke-width="1.2"/>` : '';
   if (!G.length || Date.now() - (sel.groundAt || 0) > 20000) groundProfile();
   svg.innerHTML = `<defs><linearGradient id="bgr" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(top)}" y2="${y(aMin)}">${gstops}</linearGradient></defs>` +
-    grid + ticks + terrain + `<path d="${line}L${x(t1)},${y(aMin)}L${x(t0)},${y(aMin)}Z" fill="url(#bgr)" fill-opacity=".13"/>` +
-    `<path d="${line}" fill="none" stroke="url(#bgr)" stroke-width="1.6" stroke-linejoin="round"/>` +
+    grid + ticks + terrain +
+    `<path d="${line}" fill="none" stroke="${TRACK_COL}" stroke-width="1.8" stroke-linejoin="round"/>` +
     (nowT >= t0 && nowT <= t1 + 90 ? `<line x1="${x(Math.min(nowT, t1))}" x2="${x(Math.min(nowT, t1))}" y1="${T0}" y2="${H - B0}" stroke="${css('--red')}" stroke-width="1.2"/>` : '') +
     `<text x="${L0}" y="${H - 4}" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t0)}</text>` +
     `<text x="${W - R0}" y="${H - 4}" text-anchor="end" font-size="11" fill="currentColor" fill-opacity=".6">${hhmm(t1)}</text>` +
