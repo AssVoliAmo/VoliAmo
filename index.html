@@ -231,6 +231,9 @@ table.w th:first-child,table.w td:first-child{text-align:left}
   .pill{padding:6px 8px;font-size:12.5px}
 }
 @media (max-width:360px){ .pill .lbl{display:none} .tl{min-width:64px} }
+.liftleg{margin:0 6px 4px 0 !important;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.88);font:600 11px Barlow,system-ui,sans-serif;color:#1f2d3a;pointer-events:none}
+.liftleg i{display:block;width:84px;height:8px;border-radius:4px}
+.liftleg[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -291,7 +294,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.2</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -301,7 +304,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.2';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -2161,11 +2164,11 @@ function thermalClusters(ref){
   return out;
 }
 const compass = b => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(b / 45) % 8];
-// colori come le mappe termiche: blu (debole) → verde → giallo → arancio → rosso (forte)
-const thColor = vz => vz < 1 ? '#2f6bff' : vz < 1.5 ? '#14b8c8' : vz < 2.5 ? '#21c43a' : vz < 3.5 ? '#f5d000' : vz < 4.5 ? '#ff8a00' : '#ff2a1a';
+// colore della termica: stessa scala delle zone (verde chiaro debole → viola forte)
+const thColor = vz => liftColor(vz);   // stessa scala delle zone colorate
 /* ---------- Potenziale termico: zone colorate dove alianti, parapendii e deltaplani hanno trovato aria che sale
-   (girando in termica o anche solo volando dritti senza perdere quota). Colori come le carte termiche:
-   blu = debole, verde, giallo, arancio, rosso = forte. Sbiadiscono in 3 ore. ---------- */
+   (girando in termica o anche solo volando dritti senza perdere quota). Una sola scala: verde chiaro = debole,
+   verde mare, blu, blu scuro, viola = forte. Da lontano i riquadri si uniscono (meno macchie). Sbiadiscono in 3 ore. ---------- */
 map.createPane('lift'); map.getPane('lift').style.zIndex = 385; map.getPane('lift').style.pointerEvents = 'none';
 const liftCv = document.createElement('canvas'); liftCv.style.position = 'absolute'; map.getPane('lift').appendChild(liftCv);
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
@@ -2179,6 +2182,9 @@ function drawLift(){
   // si raccolgono le ascendenze in riquadri di ~650 m.
   // forza = salita di chi gira; in volo dritto = aria che sale meno ~1 m/s (la discesa che avrebbe girando):
   // sotto zero è "galleggiamento" (perde poco: sfumato chiaro), sopra zero è ascendenza (colore pieno)
+  // grandezza dei riquadri: ~650 m da vicino; da lontano almeno ~40 pixel, così le zone vicine diventano una sola macchia
+  const z = map.getZoom(), cLat = map.getCenter().lat;
+  const mpp0 = 40075016 * Math.cos(cLat * Math.PI / 180) / (256 * 2 ** z), F = Math.max(1, 56 * mpp0 / 650);
   const cells = new Map();
   for (const e of thEvents.values()) {
     const age = ref - e[0];
@@ -2187,18 +2193,18 @@ function drawLift(){
     const straight = String(e[6]).endsWith('~');
     const val = straight ? e[4] - 1.0 : e[4];
     const w = (age < 1800 ? 1 : Math.max(.25, 1 - (age - 1800) / (TH_KEEP - 1800) * .75)) * (straight ? .7 : 1);
-    const k = Math.round(e[2] / 0.006) + ':' + Math.round(e[3] / 0.0085);
+    const k = Math.round(e[2] / (0.006 * F)) + ':' + Math.round(e[3] / (0.0085 * F));
     let c = cells.get(k); if (!c) cells.set(k, c = {la:0, lo:0, w:0, sum:0, n:0});
     c.la += e[2] * w; c.lo += e[3] * w; c.w += w; c.sum += val * w; c.n++;
   }
   const list = [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w, n:c.n, val:c.sum / c.w}));
-  const z = map.getZoom();
+  liftLegend(list.length > 0);
   // prima il galleggiamento (sotto), poi le ascendenze dalla più debole alla più forte (sopra)
   for (const c of list.sort((a, b) => a.val - b.val)) {
     const p = map.latLngToContainerPoint([c.la, c.lo]);
     const mpp = 40075016 * Math.cos(c.la * Math.PI / 180) / (256 * 2 ** z);           // metri per pixel
     const float = c.val < 0.3;
-    const r = Math.max(float ? 11 : 9, Math.min(95, (float ? 850 : 650) / mpp));
+    const r = F > 1 ? Math.max(14, 650 * F / mpp * .7) : Math.max(float ? 11 : 9, Math.min(95, (float ? 850 : 650) / mpp));
     if (p.x < -r || p.y < -r || p.x > sz.x + r || p.y > sz.y + r) continue;
     const conf = Math.min(1, .45 + .15 * c.n) * Math.min(1, .5 + c.w);
     const rgb = hexRgb(liftColor(c.val));
@@ -2208,20 +2214,34 @@ function drawLift(){
     else { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.45, `rgba(${rgb},${(a0 * .8).toFixed(2)})`); gr.addColorStop(.8, `rgba(${rgb},${(a0 * .3).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     g.fillStyle = gr; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
   }
-  driftArrows(g, list, ref);
+  driftArrows(g, list, ref, F);
 }
-// colori con più contrasto: galleggiamento azzurro chiaro; ascendenze blu → verde → giallo → arancio → rosso → viola
-const liftColor = v => v < 0.3 ? '#7fb8ff' : v < 1 ? '#1450ff' : v < 1.5 ? '#0096b4' : v < 2.5 ? '#0aa82a' : v < 3.5 ? '#e6c200' : v < 4.5 ? '#ff7a00' : v < 6 ? '#e8160c' : '#a3008f';
+// una sola scala, facile da leggere: più è scuro, più sale.
+// verde chiaro (galleggia, debole) → verde → verde mare → blu → blu scuro → viola (forte). Amber e rosso restano per gli allarmi.
+const LIFT_RAMP = [[0, '#b5e08a'], [0.8, '#4cbf5a'], [1.6, '#14a294'], [2.5, '#1f72c8'], [3.5, '#22379b'], [4.8, '#6a2bb5']];
+const liftColor = v => {
+  const R = LIFT_RAMP; if (v <= R[0][0]) return R[0][1]; if (v >= R[R.length - 1][0]) return R[R.length - 1][1];
+  let i = 1; while (v > R[i][0]) i++;
+  const f = (v - R[i - 1][0]) / (R[i][0] - R[i - 1][0]), a = hexRgb(R[i - 1][1]).split(',').map(Number), b = hexRgb(R[i][1]).split(',').map(Number);
+  return '#' + a.map((x, k) => Math.round(x + (b[k] - x) * f).toString(16).padStart(2, '0')).join('');
+};
 /* frecce di scarroccio: una per le zone piccole, 2, 3 o 4 per quelle più lunghe (3, 8, 15 km).
    Ogni freccia prende la deriva delle termiche più vicine a lei, così su 20–30 km può girare;
    colore = forza dell'ascendenza in quel punto. Senza termiche con deriva misurata vicino: niente freccia. */
-function driftArrows(g, cells, ref){
+// piccola legenda (solo quando ci sono zone colorate): debole → forte
+const liftLeg = document.createElement('div');
+liftLeg.className = 'liftleg'; liftLeg.hidden = true;
+liftLeg.innerHTML = '<span>debole</span><i style="background:linear-gradient(90deg,' + LIFT_RAMP.map(r => r[1]).join(',') + ')"></i><span>forte</span>';
+const LegCtl = L.Control.extend({ options: { position: 'bottomright' }, onAdd: () => liftLeg });
+new LegCtl().addTo(map);   // sopra la scritta "ⓘ Info", si sposta con lei
+const liftLegend = on => { liftLeg.hidden = !on; };
+function driftArrows(g, cells, ref, F = 1){
   const th = thermalClusters(ref).filter(c => c.brg != null && c.drift > 0.08);
   if (!th.length || !cells.length) return;
   // zone: riquadri vicini (meno di 3 km) fanno parte della stessa zona
   const zone = cells.map((c, i) => i), find = i => zone[i] === i ? i : (zone[i] = find(zone[i]));
   for (let i = 0; i < cells.length; i++) for (let j = i + 1; j < cells.length; j++)
-    if (kmDist(cells[i].la, cells[i].lo, cells[j].la, cells[j].lo) < 3) zone[find(i)] = find(j);
+    if (kmDist(cells[i].la, cells[i].lo, cells[j].la, cells[j].lo) < Math.max(3, 0.75 * F * 1.1)) zone[find(i)] = find(j);   // da lontano i riquadri sono più grandi
   const groups = new Map();
   cells.forEach((c, i) => { const k = find(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); });
   const driftAt = (la, lo, maxKm) => {
@@ -2233,13 +2253,13 @@ function driftArrows(g, cells, ref){
     }
     return n && Math.hypot(vx, vy) > 1e-6 ? Math.atan2(vx, vy) : null;
   };
+  const placed = [];
   for (const zc of groups.values()) {
     if (!zc.some(c => c.val >= 0.3)) continue;                                  // solo galleggiamento: niente freccia
     let ext = 0, A = zc[0], B = zc[0];
     for (const a of zc) for (const b of zc) { const d = kmDist(a.la, a.lo, b.la, b.lo); if (d > ext) { ext = d; A = a; B = b; } }
     const nA = ext >= 15 ? 4 : ext >= 8 ? 3 : ext >= 3 ? 2 : 1;
     const pa = map.latLngToContainerPoint([A.la, A.lo]), pb = map.latLngToContainerPoint([B.la, B.lo]);
-    const placed = [];
     for (let i = 0; i < nA; i++) {
       const f = nA === 1 ? .5 : .12 + .76 * i / (nA - 1);
       const tx = pa.x + (pb.x - pa.x) * f, ty = pa.y + (pb.y - pa.y) * f;
@@ -2248,7 +2268,7 @@ function driftArrows(g, cells, ref){
       for (const c of zc) { const q = map.latLngToContainerPoint([c.la, c.lo]), d = Math.hypot(q.x - tx, q.y - ty); if (d < bd) { bd = d; best = c; } }
       const q = map.latLngToContainerPoint([best.la, best.lo]);
       if (q.x < -20 || q.y < -20 || q.x > g.canvas.clientWidth + 20 || q.y > g.canvas.clientHeight + 20) continue;
-      if (placed.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 46)) continue;      // sullo schermo troppo vicine: una sola
+      if (placed.some(o => Math.hypot(o.x - q.x, o.y - q.y) < (F > 1 ? 120 : 46))) continue;   // da lontano poche frecce      // sullo schermo troppo vicine: una sola
       const ang = driftAt(best.la, best.lo, ext >= 3 ? 12 : 4);
       if (ang == null) continue;
       // colore: ascendenza più forte nei dintorni (2 km)
