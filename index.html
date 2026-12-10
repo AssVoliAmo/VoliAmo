@@ -103,7 +103,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .ac::after{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;cursor:pointer}   /* zona da toccare più grande del disegno */
 .ac svg{position:absolute;left:-14px;top:-14px;width:28px;height:28px}
 .mv.nolb .lb{display:none}   /* scritta nascosta: si sovrapporrebbe ad altri velivoli */
-.ac .lb{position:absolute;left:16px;top:-8px;color:#000;font:500 13.5px/1.2 "Barlow Condensed";white-space:nowrap}
+.ac .lb{position:absolute;left:16px;top:-9px;color:#000;font:500 13.5px/1.2 "Barlow Condensed";white-space:nowrap;background:rgba(255,255,255,.82);padding:0 4px;border-radius:4px}   /* fondo bianco leggero: si legge su qualsiasi carta */
 .ac.s3 svg{left:-12px;top:-12px;width:24px;height:24px}.ac.s3 .lb{left:13px}
 .ac.s2 svg{left:-9px;top:-9px;width:18px;height:18px}
 .ac.s1 svg{left:-7px;top:-7px;width:14px;height:14px}
@@ -297,7 +297,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -307,7 +307,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.8';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '14.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1230,8 +1230,21 @@ function selInfo(){
   $('bstats').innerHTML =
     `<div><b>${fmtAlt(v.alt)}</b><span>Quota</span></div>` +
     `<div><b class="${vz >= 0.3 ? 'up' : vz <= -0.3 ? 'dn' : ''}">${isFinite(vz) ? (vz > 0 ? '+' : '') + vz.toFixed(1) : '–'}</b><span>Vario m/s</span></div>` +
-    `<div><b>${Math.round(v.spd || 0)}</b><span>km/h</span></div>` +
+    `<div><b>${Math.round(spdShown(v, NOW))}</b><span>km/h</span></div>` +
     `<div><b>${ago(NOW - v.seenAt)}</b><span>Visto</span></div>`;
+}
+/* velocità mostrata: quella dichiarata dal velivolo; se manca o è 0 (spesso con MLAT, elicotteri militari)
+   ma la traccia si muove, si calcola dagli ultimi ~40 secondi di posizioni */
+function spdShown(v, NOW){
+  const rep = isFinite(v.spd) ? v.spd : 0;
+  if (rep >= 5 || !sel || !sel.pts || sel.pts.length < 2) return rep;
+  const tEnd = Math.min(NOW / 1000, sel.pts[sel.pts.length - 1][0]), P = sel.pts.filter(p => p[0] <= tEnd && p[0] >= tEnd - 40);
+  if (P.length < 2) return rep;
+  const a = P[0], b = P[P.length - 1], dt = b[0] - a[0];
+  if (dt < 8) return rep;
+  const km = 111.2 * Math.hypot(b[1] - a[1], (b[2] - a[2]) * Math.cos(a[1] * Math.PI / 180));
+  const kmh = km / dt * 3600;
+  return kmh > 8 && kmh < 1200 ? kmh : rep;
 }
 /* ---------- volo selezionato: traccia e barogramma ---------- */
 const selLayer = L.layerGroup().addTo(map);
