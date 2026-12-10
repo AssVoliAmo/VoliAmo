@@ -297,7 +297,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -307,7 +307,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.8';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1279,7 +1279,7 @@ async function select(v){
   if (!sel || sel.id !== v.id) return;
   sel.hist = pts.filter(p => p && isFinite(p[1]) && isFinite(p[2]));
   selRefresh();
-  if (v.src === 'ADS-B' && isHex(v.hex) && mode === 'live') fullFlight(v);
+  if (v.src === 'ADS-B' && isHex(v.hex)) fullFlight(v);   // anche nel replay: la traccia fitta di adsb.lol tiene l'aereo visibile
 }
 /* volo intero dal decollo (aerei con transponder): prima adsb.lol (traccia del giorno, una posizione ogni pochi secondi,
    anche fuori dalle Alpi, tramite il worker), altrimenti OpenSky Network. Si tiene in memoria 1 minuto per velivolo. */
@@ -1289,9 +1289,9 @@ async function fullFlight(v){
   let path = c && Date.now() - c.at < 60000 ? c.path : null, src = c?.src || 'OpenSky Network';
   if (!path && proxyBase()) {
     try {
-      const j = await getJSONorText(`${proxyBase()}/trace?hex=${hex}&h=12`, false, 12000);
+      const j = await getJSONorText(`${proxyBase()}/trace?hex=${hex}&h=24`, false, 12000);
       let last = null;
-      path = (j.pts || []).map(p => { if (isFinite(p[3]) && p[3] != null) last = p[3]; return [p[0], p[1], p[2], p[3] != null ? p[3] : (last ?? elevSync(p[1], p[2]) ?? 0)]; });
+      path = (j.pts || []).map(p => { if (isFinite(p[3]) && p[3] != null) last = p[3]; return [p[0], p[1], p[2], p[3] != null ? p[3] : (last ?? elevSync(p[1], p[2]) ?? 0), null, p[4]]; });
       if (path.length) { src = 'adsb.lol'; osCache.set(hex, {at:Date.now(), path, src}); } else path = null;
     } catch (e) { path = null; }
   }
@@ -1306,8 +1306,14 @@ async function fullFlight(v){
     } catch (e) { return; }                                   // non disponibile: resta la traccia nostra
   }
   if (!sel || sel.hex !== v.hex || !path.length) return;
+  if (src === 'adsb.lol') {
+    // rotta fra un punto e il successivo (serve per girare l'icona nel replay)
+    const T = path.map(p => p.slice());
+    for (let i = 0; i < T.length; i++) { const a = T[Math.max(0, i - 1)], b = T[Math.min(T.length - 1, i + 1)]; T[i][4] = (Math.atan2((b[2] - a[2]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI + 360) % 360; }
+    sel.trace = T;
+  }
   const first = sel.hist.length ? sel.hist[0][0] : Infinity;
-  const add = path.filter(p => p[0] < first - 30);
+  const add = src === 'adsb.lol' ? path.map(p => p.slice(0, 4)) : path.filter(p => p[0] < first - 30);   // adsb.lol: tutti i punti (riempie anche i buchi)
   if (!add.length) return;
   for (const p of add) if (!isFinite(p[3])) p[3] = add.find(q => isFinite(q[3]))?.[3] ?? v.alt;
   sel.hist = add.concat(sel.hist);
@@ -1328,7 +1334,9 @@ function selRefresh(){
   // nel replay la traccia si ferma al momento mostrato (niente "futuro" davanti al velivolo) e finisce dove si trova adesso
   const lim = mode === 'live' ? ref + 60 : ref;
   for (const p of pts) if (p[0] <= lim && (!out.length || p[0] - out[out.length-1][0] >= 2)) out.push(p);
-  if (mode !== 'live' && v && isFinite(v.lat) && (!out.length || out[out.length - 1][0] < ref)) out.push([ref, v.lat, v.lon, v.alt]);
+  // nel replay si aggiunge la posizione "adesso" solo se il segnale c'è ancora (meno di 90 s dall'ultimo punto):
+  // dopo un segnale perso la traccia e il profilo finiscono all'ultimo punto vero, senza un tratto inventato
+  if (mode !== 'live' && v && isFinite(v.lat) && (!out.length || (out[out.length - 1][0] < ref && ref - out[out.length - 1][0] < 90))) out.push([ref, v.lat, v.lon, v.alt]);
   // ultimo volo: si ricomincia dopo una pausa di oltre 15 minuti o dopo un salto impossibile
   // (stesso codice usato da un altro velivolo): velocità o salita fuori dalla portata di quel tipo
   const vmax = {para:130, hang:150, glider:380, heli:420, drone:250, power:650, jet:1050}[v.cat] || 1050;
@@ -1451,7 +1459,8 @@ function drawBaro(){
   const G = sel.ground && sel.ground.length > 1 ? sel.ground.filter(q => q[0] >= t0 && q[0] <= t1) : [];
   // terreno come GlideTracker: marrone chiaro pieno con il bordo marrone; fra terreno e quota nessun colore
   const terrain = G.length > 1 ? `<path d="${G.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)},${y(Math.max(aMin, q[1])).toFixed(1)}`).join('')}L${x(G[G.length-1][0])},${y(aMin)}L${x(G[0][0])},${y(aMin)}Z" fill="#c9a77c" fill-opacity=".55" stroke="#8a6438" stroke-width="1.2"/>` : '';
-  if (!G.length || Date.now() - (sel.groundAt || 0) > 20000) groundProfile();
+  const gEnd = sel.ground && sel.ground.length ? sel.ground[sel.ground.length - 1][0] : 0, gAge = Date.now() - (sel.groundAt || 0);
+  if (!G.length || gAge > 20000 || (gEnd < t1 - 45 && gAge > 1500)) groundProfile();   // il terreno segue la fine della traccia (replay veloce)
   svg.innerHTML = `<defs><linearGradient id="bgr" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(top)}" y2="${y(aMin)}">${gstops}</linearGradient></defs>` +
     grid + ticks + terrain +
     `<path d="${line}" fill="none" stroke="${TRACK_COL}" stroke-width="1.8" stroke-linejoin="round"/>` +
@@ -1636,6 +1645,19 @@ async function loadAt(sec){
           const p = interpAt(path, sec), r = mk(hex, raw[5], meta);
           r[3] = p[1]; r[4] = p[2]; r[5] = p[3]; if (isFinite(p[4])) r[6] = p[4];
           const v = fromRec(r, p[0]); if (v) { v.path = path; byKey.set(hex, v); }
+        }
+      }
+      // velivolo scelto (ADS-B): nel replay si usa la sua traccia fitta di adsb.lol, così non sparisce fra una fotografia
+      // al minuto e l'altra (sopra i 6000 m registriamo solo una posizione al minuto)
+      if (sel && sel.trace && sel.trace.length > 1 && sel.hex) {
+        const T = sel.trace, key = String(sel.hex).toUpperCase(), sv = sel.v || {};
+        let i = -1; for (let k = 0; k < T.length; k++) { if (T[k][0] <= sec) i = k; else break; }
+        if (i >= 0 && sec - T[i][0] < 90) {
+          const path = T.slice(Math.max(0, i - 3), i + 5); path.gap = 120;
+          const p = interpAt(path, sec);
+          const r = ['a' + key.toLowerCase(), key, 'a', p[1], p[2], p[3], isFinite(p[4]) ? p[4] : sv.trk, isFinite(T[i][5]) ? T[i][5] : sv.spd, 0, sv.cat, sv.model || '', sv.regLbl || '', sv.call || ''];
+          const v = fromRec(r, p[0]);
+          if (v) { v.path = path; for (const k of [...byKey.keys()]) if (String(k).toUpperCase() === key) byKey.delete(k); byKey.set(key, v); }
         }
       }
       list = [...byKey.values()];
