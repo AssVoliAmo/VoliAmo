@@ -53,11 +53,16 @@ input.grow{flex:1}
 .pin{width:18px;height:18px;border-radius:50%;background:var(--red);border:3px solid #fff}
 .leaflet-bottom{bottom:var(--ph,0px)}
 /* rilievo: nomi di cime, passi e paesi (come sulla mappa principale) */
-.pk{position:absolute;left:-5px;top:-7px;white-space:nowrap;font:600 12px/1 Barlow;color:#000;display:flex;align-items:center;gap:3px}
-.pk i{font-style:normal;font-size:10px;color:#000}.pk small{font-weight:500;color:#000;font-size:11px}
-.pk.ps i{font-size:12px}
-.plnm{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#000;font:500 12px/1 Barlow}
-.plnm.pl2{font:700 15px/1 Barlow;letter-spacing:.3px}.plnm.pl3{font:600 13px/1 Barlow}
+.pk,.plnm{position:absolute;white-space:nowrap;font-family:Barlow,system-ui,sans-serif;
+  text-shadow:0 0 2px rgba(255,255,255,.95),0 0 4px rgba(255,255,255,.7)}   /* alone leggero: si leggono su ogni colore */
+/* paesi: grigio-blu scuro, centrati sul punto; città più grandi */
+.plnm{transform:translate(-50%,-50%);color:#1f2d3a;font-weight:600;font-size:12.5px;letter-spacing:.15px}
+.plnm.pl3{font-size:13.5px}
+.plnm.pl2{font-size:15px;font-weight:700;letter-spacing:.4px}
+/* cime e passi: bruno come sulle carte svizzere, quota più piccola e chiara */
+.pk{left:-5px;top:-7px;display:flex;align-items:center;gap:3px;color:#4b3214;font-weight:600;font-size:11.5px;font-style:italic}
+.pk i{font-style:normal;font-size:9px;color:#4b3214}.pk small{font-weight:500;font-style:normal;color:#7a5c38;font-size:10.5px}
+.pk.ps,.pk.ps i{color:#2f4a63}.pk.ps i{font-size:11px}
 .leaflet-layer.shade{mix-blend-mode:multiply}
 /* velivolo che si muove lungo la traccia */
 .acf{width:30px;height:30px;display:flex;align-items:center;justify-content:center}
@@ -78,7 +83,7 @@ input.grow{flex:1}
 <body>
 <div id="map"></div>
 <button id="brand" title="Cambia mappa">Voli<b>Amo</b><small>Archivio 7 giorni</small></button>
-<span id="ver">ⓘ Info · v1.6</span>
+<span id="ver">ⓘ Info · v1.7</span>
 
 <div id="panel">
   <div class="row" id="keyrow">
@@ -126,13 +131,13 @@ input.grow{flex:1}
   <p>Non viene registrato niente dalle <b>22 alle 7</b>. Chi nel registro OGN ha chiesto di non essere tracciato non compare.</p>
   <p>L'archivio è privato: senza la chiave non si vede niente, e la mappa pubblica continua a mostrare i dati OGN solo per 24 ore. Non condividere la chiave né i dati oltre le 24 ore.</p>
   <p>Tocca un volo nell'elenco: lo puoi <b>riguardare come un filmato</b>, con ▶︎ o scorrendo la barra avanti e indietro; sotto vedi la quota e il terreno. Toccando la scritta VoliAmo cambi carta (OpenStreetMap / rilievo con i nomi delle cime).</p>
-  <p class="small">v1.6 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
+  <p class="small">v1.7 · posizioni da OGN (glidernet.org, ODbL) e ADS-B (adsb.lol, airplanes.live, adsb.fi) · rilievo © Esri, USGS, NOAA, quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap e GeoNames.</p>
   <div class="btns"><button onclick="info.style.display='none'">Chiudi</button></div>
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '1.6';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
+const APP_VER = '1.7';   // versione: cambiarla qui (e in basso a destra) a ogni aggiornamento
 const API = 'https://voliamo.matthews-pellegrini.workers.dev';
 const $ = id => document.getElementById(id);
 const info = $('info');
@@ -249,11 +254,11 @@ const nmRank = (x, z) => {
   if (k === 3 || fam) return 7000 + Math.min(1000, (x[5] || 0) / 20);         // cittadine e località conosciute
   if (k === 4) return z <= 9 ? -1e9 : z === 10 ? 1500 : 2600;                 // paesi piccoli: solo da vicino
   const fame = 350 * Math.log10(1 + (x[5] || 0)), ele = x[3] || 0;
-  if (k === 1) return z <= 10 ? -1e9 : ele - 500;                             // passi: da zoom 11
-  // cime: da lontano solo le più alte e famose (4000 o tante partenze in parapendio), da vicino tutte
-  if (z <= 9) return ele >= 4000 || fame > 900 ? ele + fame - 1200 : -1e9;
-  if (z === 10) return ele >= 3000 || fame > 700 ? ele + fame - 800 : -1e9;
-  return ele + fame;
+  if (k === 1) return z <= 12 ? -1e9 : ele - 500;                             // passi: solo da molto vicino (zoom 13)
+  // cime: la carta resta libera; i nomi delle montagne compaiono solo avvicinandosi molto
+  if (z <= 11) return -1e9;
+  if (z === 12) return ele >= 2500 || fame > 700 ? ele + fame - 6000 : -1e9;  // zoom 12: le più alte e conosciute, dopo i paesi
+  return ele + fame - 4000;                                                   // zoom 13 e oltre: tutte
 };
 let peakSeq = 0;
 async function peaksDraw(){
