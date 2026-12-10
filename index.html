@@ -234,6 +234,9 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 .liftleg{margin:0 6px 4px 0 !important;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.88);font:600 11px Barlow,system-ui,sans-serif;color:#1f2d3a;pointer-events:none}
 .liftleg i{display:block;width:84px;height:8px;border-radius:4px}
 .liftleg[hidden]{display:none}
+#pill-adsb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.miltoast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:900;padding:7px 14px;border-radius:10px;background:rgba(31,45,58,.92);color:#fff;font:600 14px Barlow,system-ui,sans-serif;pointer-events:none}
+.miltoast[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -294,7 +297,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v13.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -304,7 +307,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '13.5';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '13.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1723,7 +1726,27 @@ $('tlabel').addEventListener('click', () => {
 $('tgo').addEventListener('click', () => { setT(pickedT(), true); openPick(false); });
 $('tm10').addEventListener('click', () => { const t = (mode === 'live' ? nowS() : replayT) - 600; setT(t, true); syncPick(replayT || t); });
 $('tp10').addEventListener('click', () => { if (mode === 'live') return; const t = replayT + 600; setT(t, true); if (mode === 'replay') syncPick(replayT); else openPick(false); });
-$('baltb').addEventListener('click', () => { const h = !$('altrow').hidden; $('altrow').hidden = h; $('milrow').hidden = h; $('tpick').hidden = true; });
+$('baltb').addEventListener('click', () => { const h = !$('altrow').hidden; $('altrow').hidden = h; $('tpick').hidden = true; });   // la riga "Militari" non si mostra più
+/* scorciatoia nascosta: tenere premuto ~1 secondo su "ADS-B" in alto (o il tasto M sul computer) accende/spegne "solo militari".
+   Quando è accesa, il bottone in basso a destra mostra MIL. */
+const milToast = document.createElement('div'); milToast.className = 'miltoast'; milToast.hidden = true; document.body.appendChild(milToast);
+let milToastT = null;
+function toggleMil(){
+  S.mil = S.mil === 'only' ? 'all' : 'only'; altLbl(); render(); save();
+  milToast.textContent = S.mil === 'only' ? 'Solo militari: acceso' : 'Solo militari: spento · tutti i velivoli';
+  milToast.hidden = false; clearTimeout(milToastT); milToastT = setTimeout(() => { milToast.hidden = true; }, 2200);
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+{
+  const pill = $('pill-adsb'); let lpT = null, lpDone = false;
+  const start = e => { lpDone = false; clearTimeout(lpT); lpT = setTimeout(() => { lpDone = true; toggleMil(); }, 900); };
+  const stop = () => clearTimeout(lpT);
+  pill.addEventListener('pointerdown', start);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(k => pill.addEventListener(k, stop));
+  pill.addEventListener('contextmenu', e => e.preventDefault());
+  pill.addEventListener('click', e => { if (lpDone) { e.stopPropagation(); e.preventDefault(); lpDone = false; } }, true);
+}
+document.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMil(); });
 
 async function checkHistory(){
   const el = $('hist-state');
