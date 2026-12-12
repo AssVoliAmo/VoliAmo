@@ -298,7 +298,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -308,7 +308,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '14.3';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '14.5';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1440,10 +1440,15 @@ async function groundProfile(){
   const step = Math.max(1, Math.floor(P.length / 150)), out = [];
   for (let i = 0; i < P.length; i += step) out.push([P[i][0], P[i][1], P[i][2]]);
   if (out[out.length - 1][0] !== P[P.length - 1][0]) { const q = P[P.length - 1]; out.push([q[0], q[1], q[2]]); }
+  const id = sel.id;
+  // subito: le quote già in memoria (nessuna attesa), poi quelle esatte quando arrivano le tessere del rilievo
+  const fast = out.map(q => [q[0], elevSync(q[1], q[2], 11)]).filter(q => q[1] != null);
+  if (fast.length > (sel.ground || []).length * 0.8) { sel.ground = fast; drawBaro(); }
   const h = await Promise.all(out.map(q => elevAt(q[1], q[2], 11)));
-  if (!sel || sel.groundKey !== key) return;
-  sel.ground = out.map((q, i) => [q[0], h[i]]).filter(q => q[1] != null);
-  drawBaro();
+  if (!sel || sel.id !== id) return;                       // altro velivolo: si butta
+  const g = out.map((q, i) => [q[0], h[i]]).filter(q => q[1] != null);
+  // anche se nel frattempo la traccia è cambiata, il terreno calcolato resta valido: lo si usa se copre di più
+  if (sel.groundKey === key || !sel.ground || g.length >= sel.ground.length * 0.8 || g[0]?.[0] < (sel.ground[0]?.[0] ?? Infinity)) { sel.ground = g; drawBaro(); }
 }
 // velocità e vario attorno a un punto della traccia (media su ~20 secondi: i dati singoli sono rumorosi)
 function motionAt(P, i){
@@ -1477,7 +1482,8 @@ function drawBaro(){
   // terreno come GlideTracker: marrone chiaro pieno con il bordo marrone; fra terreno e quota nessun colore
   const terrain = G.length > 1 ? `<path d="${G.map((q, i) => `${i ? 'L' : 'M'}${x(q[0]).toFixed(1)},${y(Math.max(aMin, q[1])).toFixed(1)}`).join('')}L${x(G[G.length-1][0])},${y(aMin)}L${x(G[0][0])},${y(aMin)}Z" fill="#c9a77c" fill-opacity=".55" stroke="#8a6438" stroke-width="1.2"/>` : '';
   const gEnd = sel.ground && sel.ground.length ? sel.ground[sel.ground.length - 1][0] : 0, gAge = Date.now() - (sel.groundAt || 0);
-  if (!G.length || gAge > 20000 || (gEnd < t1 - 45 && gAge > 1500)) groundProfile();   // il terreno segue la fine della traccia (replay veloce)
+  const gStart = sel.ground && sel.ground.length ? sel.ground[0][0] : Infinity;
+  if (!G.length || gAge > 20000 || ((gEnd < t1 - 45 || gStart > t0 + 60) && gAge > 1000)) groundProfile();   // il terreno copre tutta la traccia: anche la parte vecchia che arriva dopo, e la fine nel replay veloce
   svg.innerHTML = `<defs><linearGradient id="bgr" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(top)}" y2="${y(aMin)}">${gstops}</linearGradient></defs>` +
     grid + ticks + terrain +
     `<path d="${line}" fill="none" stroke="${TRACK_COL}" stroke-width="1.8" stroke-linejoin="round"/>` +
@@ -2322,10 +2328,10 @@ function drawLift(){
     if (p.x < -r || p.y < -r || p.x > sz.x + r || p.y > sz.y + r) continue;
     const conf = Math.min(1, .45 + .15 * c.n) * Math.min(1, .5 + c.w);
     const rgb = hexRgb(liftColor(c.val));
-    const a0 = float ? .30 * conf : Math.min(.92, (.62 + .06 * c.val) * conf);
+    const a0 = float ? Math.max(.42, .62 * conf) : Math.min(.92, (.62 + .06 * c.val) * conf);   // galleggiamento: verde chiaro ben visibile
     g.save(); g.translate(p.x, p.y); g.scale(rx2 / r, ry2 / r);   // ovale
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    if (float) { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
+    if (float) { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.55, `rgba(${rgb},${(a0 * .75).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     else { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.45, `rgba(${rgb},${(a0 * .8).toFixed(2)})`); gr.addColorStop(.8, `rgba(${rgb},${(a0 * .3).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
   }
