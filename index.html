@@ -304,7 +304,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.7</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -320,7 +320,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '15.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '15.7';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -1532,7 +1532,10 @@ function selRefresh(){
     if ((km > 1 && km / dt * 3600 > vmax * 1.5) || Math.abs((a[3] || 0) - (b[3] || 0)) > Math.max(150, climb * dt)) continue;   // punto impossibile
     keep.push(b);
   }
-  sel.pts = keep.reverse();
+  // punti "sotto terra": quando il FLARM o il GPS si accende a terra la quota all'inizio è sbagliata (sale da 0 fino al vero).
+  // Si scartano i punti più di 80 m sotto il terreno (margine per gli errori di GPS e del rilievo): la traccia comincia
+  // quando la quota è vera. Se il rilievo di quel punto non è ancora caricato, il punto resta.
+  sel.pts = keep.reverse().filter(p => { const g = elevSync(p[1], p[2]); return g == null || p[3] == null || p[3] >= g - 80; });
   const n = sel.pts.length;
   if (!sel.cur) $('btip').textContent = v.anon ? 'senza codice FLARM/OGN: traccia non disponibile' : n > 1 ? '' : 'la traccia si allunga a ogni nuova posizione';
   drawSel();
