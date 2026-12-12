@@ -298,17 +298,17 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Mapterhorn (dati del terreno aperti); quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Mapterhorn (dati del terreno aperti), acqua da OpenStreetMap; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '15.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '15.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -363,7 +363,7 @@ const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   // rilievo: la stessa identica carta della pagina Vento (Esri World Hillshade), con sopra i nomi; le cime arrivano da OpenStreetMap
   // rilievo come GlideTracker: quote Mapterhorn (fino a ~10 m) colorate per quota e ombreggiate qui nel browser
-  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:14, tileSize:512, updateWhenZooming:false, keepBuffer:3}, att:'Rilievo © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> · nomi © OpenStreetMap', peaks:true},
+  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:14, tileSize:512, updateWhenZooming:false, keepBuffer:3}, att:'Rilievo © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> · acqua e nomi © OpenStreetMap', peaks:true},
 };
 if (S.map === 'sat') S.map = 'rel';             // la carta satellitare è stata sostituita dal rilievo
 if (!BASES[S.map]) S.map = 'osm';
@@ -385,7 +385,32 @@ for (let e = 0; e < 4500; e++) {
 const Hypso = L.GridLayer.extend({
   createTile(c, done){
     const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
-    const paint = (img, sz) => {
+    const load = src => new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    // acqua (laghi, fiumi, stagni veri) presa dalla carta OpenStreetMap dello stesso riquadro: le 4 tessere da 256 px allo zoom della carta
+    const osmP = Promise.all([0, 1].flatMap(dy => [0, 1].map(dx => load(`https://tile.openstreetmap.org/${c.z}/${2 * c.x + dx}/${2 * c.y + dy}.png`))));
+    const waterMask = osm => {
+      if (!osm || osm.some(t => !t)) { osmWaterFail(); return null; }
+      try {
+        const w = document.createElement('canvas'); w.width = w.height = N; const wg = w.getContext('2d');
+        osm.forEach((t, k) => wg.drawImage(t, (k % 2) * 256, (k >> 1) * 256));
+        const q = wg.getImageData(0, 0, N, N).data, m = new Uint8Array(N * N);
+        // colore dell'acqua su OpenStreetMap: #aad3df (170, 211, 223)
+        for (let j = 0, i = 0; j < m.length; j++, i += 4) if (Math.abs(q[i] - 170) + Math.abs(q[i + 1] - 211) + Math.abs(q[i + 2] - 223) < 22) m[j] = 1;
+        // riempie i buchi lasciati dalle scritte sull'acqua (un punto circondato quasi solo da acqua è acqua)
+        let cur = m;
+        for (let pass = 0; pass < 3; pass++) {                 // tre passate: chiude anche le lettere più grandi
+          const nx = cur.slice();
+          for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+            const j = y * N + x; if (cur[j]) continue;
+            const n = cur[j - 1] + cur[j + 1] + cur[j - N] + cur[j + N] + cur[j - N - 1] + cur[j - N + 1] + cur[j + N - 1] + cur[j + N + 1];
+            if (n >= 5) nx[j] = 1;
+          }
+          cur = nx;
+        }
+        return cur;
+      } catch (e) { osmWaterFail(); return null; }               // la carta OSM non si può leggere: si usano i laghi semplificati
+    };
+    const paint = (img, W) => {
       try {
         const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, N, N);   // niente sfumatura: mescolerebbe i canali delle quote
         const d = g.getImageData(0, 0, N, N), p = d.data, E = new Float32Array(N * N);
@@ -395,57 +420,50 @@ const Hypso = L.GridLayer.extend({
         const mpp = 40075016 * Math.cos(latR) / (N * n2);
         const ex = 1.6 + Math.max(0, 11 - z) * 0.55;            // rilievo accentuato come su GlideTracker (di più da lontano)
         // luce da nord-ovest, alta 45°: vettore della luce (x verso est, y verso sud, z in alto)
-        const Lx = -Math.SQRT1_2 * Math.SQRT1_2, Ly = -Math.SQRT1_2 * Math.SQRT1_2, Lz = Math.SQRT1_2, inv2m = 1 / (2 * mpp);
-        // laghi: nelle quote del terreno la superficie di un lago è perfettamente piatta. Un pixel è "piatto" se i 4 vicini
-        // hanno esattamente la stessa quota; è acqua solo se lo è quasi tutto il quadrato 15x15 attorno
-        const flat = new Uint8Array(N * N);
-        for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-          const j = y * N + x, e = E[j];
-          if (e > 100 && E[j - 1] === e && E[j + 1] === e && E[j - N] === e && E[j + N] === e) flat[j] = 1;   // esattamente la stessa quota (un lago è perfettamente piano, un prato no)
-        }
-        const I = new Uint32Array((N + 1) * (N + 1));
-        for (let y = 0; y < N; y++) { let row = 0; for (let x = 0; x < N; x++) { row += flat[y * N + x]; I[(y + 1) * (N + 1) + x + 1] = I[y * (N + 1) + x + 1] + row; } }
-        // acqua solo se è piatto quasi tutto un quadrato 15x15 attorno (le pozze sparse in pianura vengono scartate)
-        const water = j => { const y = (j / N) | 0, x = j % N, x0 = Math.max(0, x - 7), x1 = Math.min(N, x + 8), y0 = Math.max(0, y - 7), y1 = Math.min(N, y + 8);
-          const n = I[y1 * (N + 1) + x1] - I[y0 * (N + 1) + x1] - I[y1 * (N + 1) + x0] + I[y0 * (N + 1) + x0]; return n >= (x1 - x0) * (y1 - y0) * 0.9; };
+        const Lx = -.5, Ly = -.5, Lz = Math.SQRT1_2, inv2m = 1 / (2 * mpp);
+        // curve di livello come GlideTracker: da vicino ogni 100 m (zoom 12–13) e ogni 50 m (zoom 14 e oltre)
+        const CI = z >= 14 ? 50 : z >= 12 ? 100 : 0;
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
           const j = y * N + x, e = E[j], i = j * 4;
-          if (e < -1 || (flat[j] && water(j))) { p[i] = 84; p[i + 1] = 174; p[i + 2] = 216; p[i + 3] = 255; continue; }   // mare e laghi (blu come GlideTracker)
+          if (e < -1 || (W && W[j])) { p[i] = 84; p[i + 1] = 174; p[i + 2] = 216; p[i + 3] = 255; continue; }   // mare, laghi e fiumi (blu come GlideTracker)
           const xl = x > 0 ? x - 1 : x, xr = x < N - 1 ? x + 1 : x, yu = y > 0 ? y - 1 : y, yd = y < N - 1 ? y + 1 : y;
           const gx = ex * (E[y * N + xr] - E[y * N + xl]) * (2 / (xr - xl)) * inv2m, gy = ex * (E[yd * N + x] - E[yu * N + x]) * (2 / (yd - yu)) * inv2m;
           // normale della superficie (-gx, -gy, 1): luce = prodotto scalare (una sola radice, niente seni e coseni: più veloce)
           const sh = Math.max(0, (-gx * Lx - gy * Ly + Lz) / Math.sqrt(gx * gx + gy * gy + 1));   // piano = 0,71
           const k = Math.min(4499, Math.max(0, Math.round(e))) * 3;
           let r = hypLUT[k], gg = hypLUT[k + 1], b = hypLUT[k + 2];
-          if (sh < .71) { const f = .52 + .48 * sh / .71; r = r * f + 92 * (1 - f); gg = gg * f + 78 * (1 - f); b = b * f + 60 * (1 - f); }   // ombra bruno calda come GlideTracker
-          else { const w = (sh - .71) / .29 * .5; r += (250 - r) * w; gg += (240 - gg) * w; b += (198 - b) * w; }   // versante al sole: crema                         // versante al sole: luce
+          if (sh < .71) { const f = .52 + .48 * sh / .71; r = r * f + 92 * (1 - f); gg = gg * f + 78 * (1 - f); b = b * f + 60 * (1 - f); }   // ombra bruno calda
+          else { const w = (sh - .71) / .29 * .5; r += (250 - r) * w; gg += (240 - gg) * w; b += (198 - b) * w; }                         // versante al sole: crema
+          if (CI && x < N - 1 && y < N - 1 && (Math.floor(e / CI) !== Math.floor(E[j + 1] / CI) || Math.floor(e / CI) !== Math.floor(E[j + N] / CI))) {
+            r = r * .8 + 90 * .2; gg = gg * .8 + 70 * .2; b = b * .8 + 45 * .2;                                                           // curva di livello: linea bruna sottile
+          }
           p[i] = r; p[i + 1] = gg; p[i + 2] = b; p[i + 3] = 255;
         }
         g.putImageData(d, 0, 0);
         return true;
       } catch (e) { return false; }
     };
-    const aws = () => {
+    const dem = load(`https://tiles.mapterhorn.com/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.webp`);   // tessere da 512: zoom un livello sotto quello della carta
+    Promise.all([dem, osmP]).then(async ([img, osm]) => {
+      const W = waterMask(osm);
+      if (img && paint(img, W)) return done(null, cv);
       // riserva: la tessera AWS (256 px) dello stesso riquadro, ingrandita: meno dettagliata ma allineata
-      const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { paint(im, 256); done(null, cv); };
-      im.onerror = () => done(null, cv);
-      im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.png`;
-    };
-    const img = new Image(); img.crossOrigin = 'anonymous';
-    img.onload = () => { if (paint(img, 512)) done(null, cv); else aws(); };
-    img.onerror = aws;
-    img.src = `https://tiles.mapterhorn.com/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.webp`;   // tessere da 512: zoom un livello sotto quello della carta
+      const im = await load(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.png`);
+      if (im) paint(im, W);
+      done(null, cv);
+    });
     return cv;
   }
 });
-/* laghi e fiumi principali (Natural Earth, acque.json) sulla carta Rilievo: utili da lontano; da vicino i laghi
-   li disegna già il rilievo (superficie piatta), con la riva esatta */
+/* laghi e fiumi (Natural Earth, acque.json): ora l'acqua esatta arriva da OpenStreetMap dentro il rilievo;
+   questi dati semplificati restano solo di riserva e sono spenti */
 map.createPane('water'); map.getPane('water').style.zIndex = 250; map.getPane('water').style.pointerEvents = 'none';
 const waterLayer = L.layerGroup(), waterR = L.canvas({pane:'water'});
-let acque = null, acquePr = null;
+let acque = null, acquePr = null, osmWaterKO = 0;
+// se le tessere OpenStreetMap non si possono leggere più volte, si accendono i laghi e fiumi semplificati (Natural Earth)
+function osmWaterFail(){ if (++osmWaterKO === 4) waterDraw(); }
 function waterDraw(){
-  const on = S.map === 'rel';
+  const on = S.map === 'rel' && osmWaterKO >= 4;   // di norma l'acqua arriva da OpenStreetMap dentro il rilievo
   if (!on) { map.removeLayer(waterLayer); return; }
   if (!acque) { if (!acquePr) acquePr = fetch('acque.json').then(r => r.ok ? r.json() : null).catch(() => null).then(d => { acque = d || {lakes:[], rivers:[]}; waterDraw(); }); return; }
   if (!waterLayer._built) {
