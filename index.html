@@ -233,7 +233,8 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 @media (max-width:360px){ .pill .lbl{display:none} .tl{min-width:64px} }
 .liftleg{margin:0 6px 4px 0 !important;display:flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.88);font:600 11px Barlow,system-ui,sans-serif;color:#1f2d3a;pointer-events:none}
 .liftleg i{display:block;width:84px;height:8px;border-radius:4px}
-.liftleg[hidden]{display:none}
+.liftleg[hidden],.liftleg .wv[hidden]{display:none}
+.liftleg .wv b{display:inline-block;width:18px;height:6px;border-radius:3px;background:#1f72c8;vertical-align:middle}
 #pill-adsb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .miltoast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:900;padding:7px 14px;border-radius:10px;background:rgba(31,45,58,.92);color:#fff;font:600 14px Barlow,system-ui,sans-serif;pointer-events:none}
 .miltoast[hidden]{display:none}
@@ -297,7 +298,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.3</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -307,7 +308,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '14.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '14.3';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -984,6 +985,9 @@ function render(){
             const k = [o.id, v.id].sort().join('|'), f = pairSeen.get(k) || NOW; pairSeen.set(k, f);
             if (!(sp > 150 || NOW - f > 600000)) continue;
           }
+          // stesso velivolo visto da FLARM (OGN) e transponder (ADS-B) come aereo a motore: il FLARM non conta per le ascendenze
+          const og = o.src === 'OGN' ? o : v.src === 'OGN' ? v : null, ad = og === o ? v : o;
+          if (og && ad.src === 'ADS-B' && ['power','jet','heli','tow'].includes(ad.cat) && isHex(og.hex)) notGliderHex.set(String(og.hex).toUpperCase(), NOW);
           dup = o; break;
         }
       }
@@ -1800,7 +1804,18 @@ async function checkHistory(){
   } catch (e) { showReplay(false); el.textContent = 'Storico non attivo: vedi LEGGIMI, passo 3.'; }
 }
 // la mappa sa quanto è alto il pannello in basso (per il © OpenStreetMap)
-new ResizeObserver(() => document.documentElement.style.setProperty('--dockh', ($('dock').offsetHeight + (innerWidth <= 600 ? 0 : 10)) + 'px')).observe($('dock'));
+/* legenda e "Info" sempre sopra la barra in basso: si misura dove finisce davvero la carta e dove inizia la barra
+   (su iPhone la carta può essere più alta dello schermo visibile, e l'altezza della barra da sola non basta) */
+function placeDock(){
+  const m = $('map').getBoundingClientRect(), d = $('dock').getBoundingClientRect();
+  const vis = Math.min(m.bottom, window.visualViewport ? visualViewport.height + visualViewport.offsetTop : innerHeight);
+  const over = Math.max(0, m.bottom - Math.min(d.top, vis)) + (innerWidth <= 600 ? 4 : 10);
+  document.documentElement.style.setProperty('--dockh', Math.round(over) + 'px');
+}
+new ResizeObserver(placeDock).observe($('dock'));
+addEventListener('resize', placeDock); addEventListener('orientationchange', () => setTimeout(placeDock, 300));
+if (window.visualViewport) { visualViewport.addEventListener('resize', placeDock); visualViewport.addEventListener('scroll', placeDock); }
+setInterval(placeDock, 2000); setTimeout(placeDock, 500);
 setInterval(() => { setWin(); if (mode === 'replay') $('trange').value = Math.max(0, Math.min(999, valOf(nowS() - replayT))); }, 30000);
 
 
@@ -2080,7 +2095,16 @@ const isTMG = hex => { const i = ddb.get(String(hex || '').toUpperCase()); retur
 // solo chi è sicuramente senza motore conta per le ascendenze: registrato su OGN (con il suo codice) e non motoaliante.
 // I FLARM anonimi (non registrati) possono essere aerei a motore impostati come "aliante": restano sulla carta ma non contano.
 // (finché il registro OGN non è ancora caricato si accetta tutto, per non avere la carta vuota all'apertura)
-const sureFree = hex => { const H = String(hex || '').toUpperCase(); return ddb.size === 0 || (ddb.has(H) && !isTMG(H)); };
+/* matricole che NON sono alianti/parapendii: in Germania D-M… ultraleggeri, D-E/F/G/I… aerei a motore (alianti D-0000…, motoalianti D-K…);
+   in Svizzera e Austria le lettere sono aerei a motore (alianti HB-1234, OE-1234); in Francia gli alianti sono F-C… */
+const POWER_REG = /^(D-?[A-JL-Z][A-Z]{3}|HB-?[A-Z]{3}|OE-?[A-Z]{3}|F-?[A-BD-Z][A-Z]{3})$/;
+const notGliderHex = new Map();   // FLARM unito a un ADS-B a motore (stesso velivolo): hex -> istante
+const sureFree = hex => {
+  const H = String(hex || '').toUpperCase(), i = ddb.get(H);
+  if (notGliderHex.has(H)) return false;                                         // ha anche un transponder di aereo a motore
+  if (i && POWER_REG.test(String(i.reg || '').toUpperCase().replace(/\s/g, ''))) return false;   // matricola di aereo a motore / ultraleggero
+  return ddb.size === 0 || (!!i && !isTMG(H));
+};
 /* alianti con motore (autodecollanti e "turbo": ASH-31 Mi, Arcus M, DG-808, Antares, Ventus cM, Discus bT…):
    quando volano dritti e salgono può essere il motore, quindi per loro non contano le zone di potenziale (volo dritto);
    le spirali sì, ma solo quando il motore è spento (vedi motorAt). */
@@ -2088,15 +2112,21 @@ const SELF_RX = /(?:[\s\-\d]|\d[a-z]{1,2})(MI|M|E|T|TJ|TS|FES|DM|XLT|TOP)$|TURBO
 const isSelf = hex => { const i = ddb.get(String(hex || '').toUpperCase()); return !!(i && SELF_RX.test(String(i.model || '').trim())); };
 // motore acceso: hex -> istanti (s) in cui il worker o la pagina l'hanno visto salire "da manuale" col motore
 const motorSeen = new Map();
+const MOTOR_MAX = 3000;   // m: sopra non si accende il motore: niente filtro motore; salita regolare in volo dritto = onda
+const isStraight = c => /~/.test(String(c));                 // volo dritto (potenziale termico o onda)
+const isWave = c => /~w/.test(String(c));
+const waveBrg = c => { const m = /~w(\d+)/.exec(String(c)); return m ? +m[1] : null; };
 function markMotor(hex, t){
   const H = String(hex || '').toUpperCase(); if (!H) return;
   const a = motorSeen.get(H) || []; if (!a.includes(t)) a.push(t); motorSeen.set(H, a);
-  for (const [k, e] of thEvents) if (String(e[1]).toUpperCase() === H && e[0] >= t - 600 && e[0] <= t + 60) thEvents.delete(k);   // le "termiche" dei 10 minuti prima erano il motore
+  for (const [k, e] of thEvents) if (String(e[1]).toUpperCase() === H && e[0] >= t - 600 && e[0] <= t + 60 && (e[5] || 0) < MOTOR_MAX) thEvents.delete(k);   // le "termiche" dei 10 minuti prima erano il motore
 }
 const motorNear = (hex, t) => (motorSeen.get(String(hex || '').toUpperCase()) || []).some(m => t >= m - 600 && t <= m + 60);
 function addThermalEvent(e){
-  if (isTMG(e[1]) || motorNear(e[1], e[0])) return;
-  if (String(e[6]).endsWith('~') && isSelf(e[1])) return;
+  if (isTMG(e[1])) return;
+  const low = (e[5] || 0) < MOTOR_MAX;                       // il motore conta solo sotto i 3000 m
+  if (low && motorNear(e[1], e[0])) return;
+  if (low && isStraight(e[6]) && isSelf(e[1])) return;
   thEvents.set(e[1] + ':' + Math.round(e[0] / 20), e);
 }
 // salita "da manuale" (quota quasi su una retta) = motore; discesa oltre 0,4 m/s = planata (motore spento)
@@ -2109,6 +2139,7 @@ function fitHist(H){
 }
 function engineCheck(v, now){
   if (v.cat !== 'glider') return false;
+  if ((v.alt || 0) >= MOTOR_MAX) { v.motorAt = 0; return false; }   // sopra i 3000 m il motore non si accende (onda, termiche alte)
   const H = v.hist.filter(h => now - h[2] < 61000 && h[3] != null);
   if (H.length >= 30 && H[H.length - 1][2] - H[0][2] >= 40000) {
     const f = fitHist(H), spd = (v.spd || 0);
@@ -2163,7 +2194,9 @@ function liftLocal(v, now){
   const n = H.length, vz = (n * stz - st * sz) / Math.max(1e-6, n * stt - st * st), air = vz + SINK[v.cat](spd);
   if (!(air >= 0.3 && air <= 8)) return;
   // aliante che sale dritto e veloce: è al traino, al verricello o ha il motore acceso
-  if (v.cat === 'glider' && vz > 1.5 && spd > 95) return;
+  if (v.cat === 'glider' && spd > 200) return;                                  // oltre 200 km/h in volo dritto: non si stima (o è un aereo a motore)
+  let top0 = -1e9; for (const h of H) top0 = Math.max(top0, h[3]);
+  if (v.cat === 'glider' && vz > 1.5 && spd > 95 && top0 < MOTOR_MAX) return;
   // aereo a motore (traino) a meno di 300 m e 150 m di quota: è al traino
   for (const o of ac.values()) if (o !== v && (o.cat === 'tow' || o.cat === 'power') && o.alt != null && v.alt != null &&
     Math.abs(o.alt - v.alt) < 150 && kmDist(o.lat, o.lon, v.lat, v.lon) < 0.3 && now - o.seenAt < 20000) return;
@@ -2172,7 +2205,13 @@ function liftLocal(v, now){
     Math.abs(o.alt - v.alt) < 150 && kmDist(o.lat, o.lon, v.lat, v.lon) < 0.25 &&
     Math.abs((((o.trk || 0) - (v.trk || 0)) % 360 + 540) % 360 - 180) < 30 && Math.abs((o.spd || 0) - (v.spd || 0)) < 25 && (v.spd || 0) > 50) return;
   let la = 0, lo = 0, top = -1e9; for (const h of H) { la += h[0]; lo += h[1]; top = Math.max(top, h[3]); }
-  addThermalEvent([Math.round(now / 1000), v.hex || v.id, la / n, lo / n, Math.round(air * 10) / 10, Math.round(top), v.cat + '~']);
+  // onda: sopra i 3000 m, salita in volo dritto molto regolare
+  let kind = '~';
+  if (top >= MOTOR_MAX && vz >= 0.2 && fitHist(H).rms < 6) {
+    const a = H[0], b = H[H.length - 1];
+    kind = '~w' + Math.round((Math.atan2((b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180), b[0] - a[0]) * 180 / Math.PI + 360) % 360);
+  }
+  addThermalEvent([Math.round(now / 1000), v.hex || v.id, la / n, lo / n, Math.round(air * 10) / 10, Math.round(top), v.cat + kind]);
   thLastLift.set(v.id, now);
 }
 // scoperta locale: dalle posizioni al secondo che arrivano alla pagina
@@ -2204,7 +2243,7 @@ function detectLocal(){
 }
 // raggruppa gli eventi vicini (entro ~500 m e 30 minuti) in una sola termica
 function thermalClusters(ref){
-  const ev = [...thEvents.values()].filter(e => !String(e[6]).endsWith('~') && sureFree(e[1]) && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
+  const ev = [...thEvents.values()].filter(e => !isStraight(e[6]) && sureFree(e[1]) && e[0] <= ref + 30 && ref - e[0] <= TH_KEEP && e[4] >= 0.5 && e[4] <= 12 && (e[5] || 0) <= 9000).sort((a, b) => a[0] - b[0]);   // scarta termiche impossibili
   const out = [];
   for (const e of ev) {
     let c = null, bd = 0.5;
@@ -2253,12 +2292,13 @@ function drawLift(){
   // le ascendenze restano raggruppate sempre allo stesso modo, nello stesso punto
   const z = map.getZoom();
   const mpp0 = 40075016 * Math.cos(46 * Math.PI / 180) / (256 * 2 ** Math.round(z)), F = Math.max(1, 2 ** Math.ceil(Math.log2(Math.max(1, 24 * mpp0 / 650))));
-  const cells = new Map();
+  const cells = new Map(), waves = [];
   for (const e of thEvents.values()) {
     const age = ref - e[0];
     if (e[0] > ref + 30 || age > TH_KEEP || (e[5] || 0) > 9000 || !sureFree(e[1])) continue;
     if (!(e[4] >= 0.3 && e[4] <= 12)) continue;
-    const straight = String(e[6]).endsWith('~');
+    if (isWave(e[6])) { waves.push(e); continue; }              // l'onda si disegna a strisce (sotto)
+    const straight = isStraight(e[6]);
     const val = straight ? e[4] - 1.0 : e[4];
     const w = (age < 1800 ? 1 : Math.max(.25, 1 - (age - 1800) / (TH_KEEP - 1800) * .75)) * (straight ? .7 : 1);
     const k = Math.round(e[2] / (0.006 * F)) + ':' + Math.round(e[3] / (0.0085 * F));
@@ -2267,7 +2307,7 @@ function drawLift(){
     c.la += e[2] * w; c.lo += e[3] * w; c.w += w; c.sum += val * w; c.n++;
   }
   const list = [...cells.values()].map(c => ({la:c.la / c.w, lo:c.lo / c.w, w:c.w, n:c.n, val:c.sum / c.w, dy:(c.a1 - c.a0) * 111200, dx:(c.o1 - c.o0) * 111200 * Math.cos(c.la / c.w * Math.PI / 180)}));
-  liftLegend(list.length > 0);
+  liftLegend(list.length > 0 || waves.length > 0, waves.length > 0);
   // prima il galleggiamento (sotto), poi le ascendenze dalla più debole alla più forte (sopra)
   for (const c of list.sort((a, b) => a.val - b.val)) {
     const p = map.latLngToContainerPoint([c.la, c.lo]);
@@ -2289,7 +2329,35 @@ function drawLift(){
     else { gr.addColorStop(0, `rgba(${rgb},${a0.toFixed(2)})`); gr.addColorStop(.45, `rgba(${rgb},${(a0 * .8).toFixed(2)})`); gr.addColorStop(.8, `rgba(${rgb},${(a0 * .3).toFixed(2)})`); gr.addColorStop(1, `rgba(${rgb},0)`); }
     g.fillStyle = gr; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
   }
+  drawWaves(g, waves, ref, z);
   driftArrows(g, list, ref, F);
+}
+/* ONDA (come le carte d'onda di SkySight): strisce lungo la rotta del pilota, perché in onda si vola avanti e indietro
+   lungo la "barra" che sale, parallela alla cresta. I passaggi dello stesso pilota a meno di 3 minuti e 6 km
+   si uniscono in una banda continua; un passaggio isolato è un trattino di ~1,5 km. Colore = stessa scala. */
+function drawWaves(g, waves, ref, z){
+  if (!waves.length) return;
+  const by = new Map();
+  for (const e of waves.sort((a, b) => a[0] - b[0])) { const k = String(e[1]).toUpperCase(); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
+  const mpp = 40075016 * Math.cos(46 * Math.PI / 180) / (256 * 2 ** z);
+  const wpx = Math.max(5, Math.min(16, 900 / mpp));                 // larghezza ~900 m, fra 5 e 16 pixel
+  const alphaOf = e => { const age = ref - e[0]; return age < 1800 ? .85 : Math.max(.25, .85 - (age - 1800) / (TH_KEEP - 1800) * .6); };
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  const seg = (a, b, e) => {
+    g.strokeStyle = `rgba(${hexRgb(liftColor(Math.max(0, e[4] - 1.0)))},${alphaOf(e).toFixed(2)})`;
+    g.lineWidth = wpx; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  };
+  for (const list of by.values()) {
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i], n = list[i + 1], p = map.latLngToContainerPoint([e[2], e[3]]);
+      if (n && n[0] - e[0] <= 180 && kmDist(e[2], e[3], n[2], n[3]) <= 6) { seg(p, map.latLngToContainerPoint([n[2], n[3]]), (e[4] > n[4] ? e : n)); continue; }
+      const prevJoined = i > 0 && e[0] - list[i - 1][0] <= 180 && kmDist(e[2], e[3], list[i - 1][2], list[i - 1][3]) <= 6;
+      if (prevJoined) continue;                                      // già disegnato come fine del tratto precedente
+      const b = (waveBrg(e[6]) ?? 0) * Math.PI / 180, half = Math.max(10, 750 / mpp);
+      seg({x:p.x - Math.sin(b) * half, y:p.y + Math.cos(b) * half}, {x:p.x + Math.sin(b) * half, y:p.y - Math.cos(b) * half}, e);
+    }
+  }
+  g.restore();
 }
 // una sola scala, facile da leggere: più è scuro, più sale.
 // verde chiaro (galleggia, debole) → verde → verde mare → blu → blu scuro → viola (forte). Amber e rosso restano per gli allarmi.
@@ -2306,10 +2374,10 @@ const liftColor = v => {
 // piccola legenda (solo quando ci sono zone colorate): debole → forte
 const liftLeg = document.createElement('div');
 liftLeg.className = 'liftleg'; liftLeg.hidden = true;
-liftLeg.innerHTML = '<span>debole</span><i style="background:linear-gradient(90deg,' + LIFT_RAMP.map(r => r[1]).join(',') + ')"></i><span>forte</span>';
+liftLeg.innerHTML = '<span>debole</span><i style="background:linear-gradient(90deg,' + LIFT_RAMP.map(r => r[1]).join(',') + ')"></i><span>forte</span><span class="wv" hidden>· <b></b> onda</span>';
 const LegCtl = L.Control.extend({ options: { position: 'bottomright' }, onAdd: () => liftLeg });
 new LegCtl().addTo(map);   // sopra la scritta "ⓘ Info", si sposta con lei
-const liftLegend = on => { liftLeg.hidden = !on; };
+const liftLegend = (on, wave) => { liftLeg.hidden = !on; liftLeg.querySelector('.wv').hidden = !wave; };
 function driftArrows(g, cells, ref, F = 1){
   const th = thermalClusters(ref).filter(c => c.brg != null && c.drift > 0.08);
   if (!th.length || !cells.length) return;
