@@ -298,17 +298,17 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.5</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v14.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
-    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Esri, USGS, NOAA; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
+    <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Mapterhorn (dati del terreno aperti); quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '14.5';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '14.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -362,42 +362,65 @@ const ESRI = n => `https://server.arcgisonline.com/ArcGIS/rest/services/${n}/Map
 const BASES = {
   osm:{n:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', o:{maxZoom:19}, att:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
   // rilievo: la stessa identica carta della pagina Vento (Esri World Hillshade), con sopra i nomi; le cime arrivano da OpenStreetMap
-  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:13}, att:'Rilievo © Esri, USGS, NOAA · quote Terrarium/AWS (SRTM) · nomi © OpenStreetMap',
-       shade:ESRI('Elevation/World_Hillshade'), peaks:true},
+  // rilievo come GlideTracker: quote Mapterhorn (fino a ~10 m) colorate per quota e ombreggiate qui nel browser
+  rel:{n:'Rilievo', hypso:true, o:{maxZoom:19, maxNativeZoom:14, tileSize:512}, att:'Rilievo © <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a> · nomi © OpenStreetMap', peaks:true},
 };
 if (S.map === 'sat') S.map = 'rel';             // la carta satellitare è stata sostituita dal rilievo
 if (!BASES[S.map]) S.map = 'osm';
 let baseLayer = null, overLayer = null, shadeLayer = null;
 /* colori secondo la quota (dalle quote del terreno Terrarium/SRTM): fondovalle verde, versanti verde chiaro e beige,
    roccia bruno-grigia, cime bianche; sopra si stende l'ombreggiatura del rilievo (World Hillshade) */
-const HYPSO = [[0,[150,200,140]], [350,[163,207,145]], [700,[192,216,152]], [1100,[220,222,163]], [1500,[230,214,170]],
-               [1900,[219,196,163]], [2300,[204,186,170]], [2700,[214,210,206]], [3100,[238,240,243]], [4000,[252,253,255]]];
+// colori come GlideTracker: pianura giallo paglia, colline ocra chiaro, montagna beige-bruno, roccia grigia, cime bianche
+const HYPSO = [[0,[236,232,170]], [300,[240,232,160]], [600,[238,222,150]], [1000,[230,208,146]], [1500,[214,190,140]],
+               [2000,[198,178,140]], [2500,[188,178,166]], [3000,[214,212,210]], [3500,[240,241,243]], [4500,[252,253,255]]];
 const hypLUT = new Uint8ClampedArray(4500 * 3);
 for (let e = 0; e < 4500; e++) {
   let i = 1; while (i < HYPSO.length - 1 && e > HYPSO[i][0]) i++;
   const [e0, c0] = HYPSO[i - 1], [e1, c1] = HYPSO[i], k = Math.max(0, Math.min(1, (e - e0) / (e1 - e0)));
   for (let j = 0; j < 3; j++) hypLUT[e * 3 + j] = c0[j] + (c1[j] - c0[j]) * k;
 }
+/* tessera del rilievo: quote Terrarium di Mapterhorn (512 px, webp) -> colore per quota + ombreggiatura
+   (luce da nord-ovest, come le carte svizzere). Se Mapterhorn non risponde si usano le quote AWS (256 px, più grossolane). */
 const Hypso = L.GridLayer.extend({
   createTile(c, done){
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const img = new Image(); img.crossOrigin = 'anonymous';
-    img.onload = () => {
+    const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const paint = (img, sz) => {
       try {
-        const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
-        const d = g.getImageData(0, 0, 256, 256), p = d.data;
-        for (let i = 0; i < p.length; i += 4) {
-          const e = p[i] * 256 + p[i + 1] + p[i + 2] / 256 - 32768;
-          if (e < -1) { p[i] = 170; p[i + 1] = 205; p[i + 2] = 230; }          // mare
-          else { const k = Math.min(4499, Math.max(0, Math.round(e))) * 3; p[i] = hypLUT[k]; p[i + 1] = hypLUT[k + 1]; p[i + 2] = hypLUT[k + 2]; }
-          p[i + 3] = 255;
+        const g = cv.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(img, 0, 0, N, N);
+        const d = g.getImageData(0, 0, N, N), p = d.data, E = new Float32Array(N * N);
+        for (let i = 0, j = 0; i < p.length; i += 4, j++) E[j] = p[i] * 256 + p[i + 1] + p[i + 2] / 256 - 32768;
+        // una tessera di 512 pixel sullo schermo allo zoom Z copre la tessera Z-1: metri per pixel al suo centro
+        const z = c.z, n2 = 2 ** (z - 1), latR = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.y + .5) / n2)));
+        const mpp = 40075016 * Math.cos(latR) / (N * n2);
+        const ex = 1 + Math.max(0, 11 - z) * 0.45;              // da lontano il rilievo si accentua un po'
+        const az = (450 - 315) % 360 * Math.PI / 180, zen = 45 * Math.PI / 180, cz = Math.cos(zen), sz2 = Math.sin(zen);
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          const j = y * N + x, e = E[j], i = j * 4;
+          if (e < -1) { p[i] = 160; p[i + 1] = 200; p[i + 2] = 235; p[i + 3] = 255; continue; }   // mare
+          const xl = x > 0 ? x - 1 : x, xr = x < N - 1 ? x + 1 : x, yu = y > 0 ? y - 1 : y, yd = y < N - 1 ? y + 1 : y;
+          const dzdx = (E[y * N + xr] - E[y * N + xl]) / ((xr - xl) * mpp), dzdy = (E[yd * N + x] - E[yu * N + x]) / ((yd - yu) * mpp);
+          const slope = Math.atan(ex * Math.hypot(dzdx, dzdy)), aspect = Math.atan2(dzdy, -dzdx);
+          let sh = cz * Math.cos(slope) + sz2 * Math.sin(slope) * Math.cos(az - aspect);
+          sh = Math.max(0, sh);
+          const f = 0.62 + 0.52 * sh;                              // ombre morbide, versanti al sole appena più chiari
+          const k = Math.min(4499, Math.max(0, Math.round(e))) * 3;
+          p[i] = Math.min(255, hypLUT[k] * f); p[i + 1] = Math.min(255, hypLUT[k + 1] * f); p[i + 2] = Math.min(255, hypLUT[k + 2] * f); p[i + 3] = 255;
         }
         g.putImageData(d, 0, 0);
-      } catch (e) {}
-      done(null, cv);
+        return true;
+      } catch (e) { return false; }
     };
-    img.onerror = () => done(null, cv);
-    img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${c.z}/${c.x}/${c.y}.png`;
+    const aws = () => {
+      // riserva: la tessera AWS (256 px) dello stesso riquadro, ingrandita: meno dettagliata ma allineata
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { paint(im, 256); done(null, cv); };
+      im.onerror = () => done(null, cv);
+      im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.png`;
+    };
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => { if (paint(img, 512)) done(null, cv); else aws(); };
+    img.onerror = aws;
+    img.src = `https://tiles.mapterhorn.com/${Math.max(0, c.z - 1)}/${c.x}/${c.y}.webp`;   // tessere da 512: zoom un livello sotto quello della carta
     return cv;
   }
 });
