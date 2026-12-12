@@ -238,6 +238,12 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 #pill-adsb{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .miltoast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:900;padding:7px 14px;border-radius:10px;background:rgba(31,45,58,.92);color:#fff;font:600 14px Barlow,system-ui,sans-serif;pointer-events:none}
 .miltoast[hidden]{display:none}
+.lwbox{margin:10px 0;padding:8px 10px;border:1px solid #e3e6ea;border-radius:10px;font:500 14px Barlow,system-ui,sans-serif}
+.lwbtn{display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border:1px solid #c9ced6;border-radius:8px;background:#fff;font:600 13px Barlow,system-ui,sans-serif;cursor:pointer}
+.lw{width:14px;height:5px;border-radius:2px;border:1px solid #fff;box-sizing:content-box}
+.lw.a{background:#1e7a34}.lw.b{background:#6fae3c}.lw.c{background:#8f969c}
+.lw.af{width:18px;height:6px;background:#0a3a8c}
+.lwpop b{font-size:15px}.lwpop{font:500 13px Barlow,system-ui,sans-serif;line-height:1.35}
 </style>
 </head>
 <body>
@@ -298,17 +304,23 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.4</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.6</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
+    <div class="lwbox">
+      <b>Campi d'atterraggio</b> <span id="lw-state" class="sub">nessun file caricato</span><br>
+      <span class="sub">I dati di streckenflug.at sono solo per uso personale: il file resta in questo dispositivo, non viene pubblicato.</span><br>
+      <label class="lwbtn">Carica file (.zip o .cup)<input id="lw-file" type="file" accept=".zip,.cup" multiple hidden></label>
+      <button class="lwbtn" id="lw-del" type="button">Togli</button>
+    </div>
     <p class="foot">Dati: <a href="https://www.glidernet.org" target="_blank" rel="noopener">Open Glider Network</a>, <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL), <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>, <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>, carte © OpenStreetMap; rilievo © Mapterhorn (dati del terreno aperti), acqua da OpenStreetMap; quote Terrarium/AWS (SRTM); nomi di cime, passi e paesi © OpenStreetMap (Overpass, hnf-peaks) e GeoNames. Foto dei velivoli: <a href="https://www.planespotters.net" target="_blank" rel="noopener">Planespotters.net</a>. Uso personale, non commerciale.</p>
   </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '15.4';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '15.6';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -372,8 +384,9 @@ let baseLayer = null, overLayer = null, shadeLayer = null;
    roccia bruno-grigia, cime bianche; sopra si stende l'ombreggiatura del rilievo (World Hillshade) */
 // colori come GlideTracker: pianura giallo paglia, colline ocra chiaro, montagna beige-bruno, roccia grigia, cime bianche
 // colori presi dallo screenshot di GlideTracker: pianura verde-giallo, fondovalle giallo, versanti beige-rosati, alta montagna grigio chiaro e bianco
-const HYPSO = [[0,[200,210,152]], [400,[206,212,154]], [800,[220,208,152]], [1200,[214,190,140]], [1700,[216,190,160]],
-               [2200,[224,204,192]], [2700,[234,232,230]], [3500,[248,248,250]], [4500,[253,253,255]]];
+// colori come WeGlide: fondovalle giallo-ocra, versanti rosati, alta montagna rosa-grigio chiaro, cime quasi bianche
+const HYPSO = [[0,[200,210,152]], [600,[222,212,150]], [1200,[232,204,134]], [1700,[228,188,142]], [2200,[224,174,150]],
+               [2700,[226,196,184]], [3200,[236,226,222]], [3800,[248,246,244]], [4500,[253,253,255]]];
 const hypLUT = new Uint8ClampedArray(4500 * 3);
 for (let e = 0; e < 4500; e++) {
   let i = 1; while (i < HYPSO.length - 1 && e > HYPSO[i][0]) i++;
@@ -462,7 +475,7 @@ const Hypso = L.GridLayer.extend({
         // una tessera di 512 pixel sullo schermo allo zoom Z copre la tessera Z-1: metri per pixel al suo centro
         const z = c.z, n2 = 2 ** (z - 1), latR = Math.atan(Math.sinh(Math.PI * (1 - 2 * (c.y + .5) / n2)));
         const mpp = 40075016 * Math.cos(latR) / (N * n2);
-        const ex = 1.6 + Math.max(0, 11 - z) * 0.55;            // rilievo accentuato come su GlideTracker (di più da lontano)
+        const ex = 1.25 + Math.max(0, 11 - z) * 0.5;            // rilievo un po' più morbido (come WeGlide): i versanti in ombra non diventano una macchia scura            // rilievo accentuato come su GlideTracker (di più da lontano)
         // luce da nord-ovest, alta 45°: vettore della luce (x verso est, y verso sud, z in alto)
         const Lx = -.5, Ly = -.5, Lz = Math.SQRT1_2, inv2m = 1 / (2 * mpp);
         if (W) W = cleanWater(W, E, c.z);
@@ -477,8 +490,8 @@ const Hypso = L.GridLayer.extend({
           const sh = Math.max(0, (-gx * Lx - gy * Ly + Lz) / Math.sqrt(gx * gx + gy * gy + 1));   // piano = 0,71
           const k = Math.min(4499, Math.max(0, Math.round(e))) * 3;
           let r = hypLUT[k], gg = hypLUT[k + 1], b = hypLUT[k + 2];
-          if (sh < .71) { const f = .52 + .48 * sh / .71; r = r * f + 92 * (1 - f); gg = gg * f + 78 * (1 - f); b = b * f + 60 * (1 - f); }   // ombra bruno calda
-          else { const w = (sh - .71) / .29 * .5; r += (250 - r) * w; gg += (240 - gg) * w; b += (198 - b) * w; }                         // versante al sole: crema
+          if (sh < .71) { const f = .6 + .4 * sh / .71; r = r * f + 112 * (1 - f); gg = gg * f + 98 * (1 - f); b = b * f + 62 * (1 - f); }   // ombra bruno-oliva, morbida
+          else { const w = (sh - .71) / .29 * .35; r += (250 - r) * w; gg += (238 - gg) * w; b += (216 - b) * w; }                         // versante al sole: crema
           if (CI && x < N - 1 && y < N - 1 && (Math.floor(e / CI) !== Math.floor(E[j + 1] / CI) || Math.floor(e / CI) !== Math.floor(E[j + N] / CI))) {
             r = r * .8 + 90 * .2; gg = gg * .8 + 70 * .2; b = b * .8 + 45 * .2;                                                           // curva di livello: linea bruna sottile
           }
@@ -522,9 +535,9 @@ function waterVector(on){
       water: p => (p.intermittent || p.brunnel === 'tunnel') ? [] : {fill:true, fillColor:WATER_C, fillOpacity:1, stroke:false},
       waterway: (p, z) => {
         if (p.intermittent || p.brunnel === 'tunnel') return [];
-        if (p.class === 'river') return {color:WATER_C, weight: z < 9 ? .8 : z < 11 ? 1.4 : z < 13 ? 2 : 3, opacity:1};
+        if (p.class === 'river') return {color:WATER_C, weight: z < 9 ? .7 : z < 11 ? 1.1 : z < 13 ? 1.6 : 2.4, opacity:.9};
         if (p.class === 'canal') return z >= 11 ? {color:WATER_C, weight:1.2, opacity:1} : [];
-        if (p.class === 'stream') return z >= 13 ? {color:WATER_C, weight:.8, opacity:.8} : [];   // ruscelli solo molto da vicino
+        if (p.class === 'stream') return z >= 14 ? {color:'#7fb4d2', weight:.6, opacity:.55} : [];   // ruscelli: solo molto da vicino e appena accennati, come WeGlide
         return [];
       },
     };
@@ -2615,6 +2628,58 @@ setInterval(() => { if (mode === 'live' && !document.hidden) loadThermals(true);
 map.on('zoomend', drawThermals);
 map.on('zoomend', () => drawDrops(mode === 'live' ? Date.now() : replayT * 1000));
 const openSet = (on) => { $('setbg').hidden = !on; if (on) $('setclose').focus(); };
+/* CAMPI D'ATTERRAGGIO personali (file CUP di streckenflug.at, solo uso personale): il file si carica da questo dispositivo
+   e resta nel browser (localStorage); non passa da nessun server. Ogni campo è una piccola pista orientata come la vera.
+   Verde scuro = categoria A, verde chiaro = B, grigio = C, blu = aviosuperficie/aeroporto. Si vedono dallo zoom 9. */
+const lwLayer = L.layerGroup();
+let lwData = [];
+try { lwData = JSON.parse(localStorage.getItem('lw') || '[]'); } catch (e) { lwData = []; }
+function cupCoord(v){ const m = /^(\d{2,3})(\d{2}\.\d+)([NSEW])$/.exec(String(v).trim()); if (!m) return NaN; const d = +m[1] + +m[2] / 60; return /[SW]/.test(m[3]) ? -d : d; }
+function cupLen(v){ const m = /^([\d.]+)\s*(m|ft|nm|ml|km)?$/i.exec(String(v || '').trim()); if (!m) return null; const x = +m[1], u = (m[2] || 'm').toLowerCase(); return Math.round(u === 'ft' ? x * .3048 : u === 'km' ? x * 1000 : u === 'nm' ? x * 1852 : u === 'ml' ? x * 1609 : x); }
+function csvRow(line){ const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }
+function parseCup(text){
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || /^name,/i.test(line) || /^-----/.test(line)) { if (/^-----/.test(line)) break; continue; }
+    const f = csvRow(line); if (f.length < 7) continue;
+    const lat = cupCoord(f[3]), lon = cupCoord(f[4]); if (!isFinite(lat) || !isFinite(lon)) continue;
+    rows.push([f[0], +lat.toFixed(5), +lon.toFixed(5), cupLen(f[5]), +f[6] || 0, f[7] === '' ? null : +f[7], cupLen(f[8]), cupLen(f[9]), f[11] || '']);
+  }
+  return rows;
+}
+async function lwLoadFiles(files){
+  let all = [];
+  for (const file of files) {
+    if (/\.zip$/i.test(file.name)) {
+      if (!window.JSZip) await new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+      const zip = await JSZip.loadAsync(file);
+      for (const name of Object.keys(zip.files)) if (/\.cup$/i.test(name)) all = all.concat(parseCup(await zip.files[name].async('string')));
+    } else all = all.concat(parseCup(await file.text()));
+  }
+  const seen = new Set(); lwData = all.filter(r => { const k = r[1] + ',' + r[2]; if (seen.has(k)) return false; seen.add(k); return true; });
+  try { localStorage.setItem('lw', JSON.stringify(lwData)); } catch (e) {}
+  lwBuild();
+}
+function lwState(){ const el = $('lw-state'); if (el) el.textContent = lwData.length ? lwData.length + ' campi caricati (solo su questo dispositivo)' : 'nessun file caricato'; }
+function lwBuild(){
+  lwLayer.clearLayers();
+  for (const r of lwData) {
+    const [name, lat, lon, elev, style, dir, len, wid, desc] = r;
+    const cat = /Kat\s*A/i.test(name) ? 'a' : /Kat\s*B/i.test(name) ? 'b' : /Kat\s*C/i.test(name) ? 'c' : 'b';
+    const af = style === 2 || style === 4 || style === 5;
+    const rot = dir == null ? 0 : dir - 90;                    // la barretta di base è orizzontale (pista 090)
+    const icon = L.divIcon({className:'', html:`<div class="lw ${af ? 'af' : cat}" style="transform:rotate(${rot}deg)"></div>`, iconSize:[20, 20], iconAnchor:[10, 10]});
+    const esc = t => String(t ?? '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+    const pop = `<div class="lwpop"><b>${esc(name)}</b><br>${elev != null ? 'quota ' + elev + ' m' : ''}${dir != null ? ' · pista ' + String(dir).padStart(3, '0') + '°' : ''}${len ? ' · ' + len + ' m' : ''}${wid ? ' × ' + wid + ' m' : ''}<br>${esc(desc)}<br><span style="color:#888">© streckenflug.at – solo uso personale</span></div>`;
+    lwLayer.addLayer(L.marker([lat, lon], {icon, zIndexOffset:-1000, keyboard:false}).bindPopup(pop));
+  }
+  lwShow(); lwState();
+}
+function lwShow(){ if (lwData.length && map.getZoom() >= 9) { if (!map.hasLayer(lwLayer)) lwLayer.addTo(map); } else map.removeLayer(lwLayer); }
+map.on('zoomend', lwShow);
+$('lw-file').addEventListener('change', e => { const f = [...e.target.files]; if (f.length) lwLoadFiles(f).catch(err => { $('lw-state').textContent = 'file non leggibile: ' + (err.message || err); }); e.target.value = ''; });
+$('lw-del').addEventListener('click', () => { lwData = []; try { localStorage.removeItem('lw'); } catch (e) {} lwBuild(); });
+lwBuild();
 // "ⓘ Info" in basso a destra apre avvertenze e fonti dei dati
 map.attributionControl.addAttribution('<a href="#" class="infolink">ⓘ Info · v' + APP_VER + '</a>');   // la versione sempre visibile in basso a destra
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.infolink')) { e.preventDefault(); openSet(true); } });
