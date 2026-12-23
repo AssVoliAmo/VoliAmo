@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Hanken+Grotesk:wght@300;400&display=swap" rel="stylesheet">
 <style>
 /* VOICE: strumento di bordo, sobrio e leggibile al sole
    IDEA: la carta di volo a vela svizzera con il traffico vivo sopra
@@ -29,9 +29,9 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
 #map{position:fixed;inset:0;background:#fff}
 .top{position:fixed;z-index:1000;top:max(10px,env(safe-area-inset-top));left:10px;right:62px;display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow:hidden}
-.brand{display:flex;align-items:center;gap:7px;border:0;cursor:pointer;color:var(--ink);background:var(--panel);border-radius:999px;padding:4px 12px 4px 4px;box-shadow:0 2px 10px rgba(0,0,0,.18);white-space:nowrap;flex:none;height:38px}
-.brand img{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#fff}
-.brand .wm{font:600 18px/1 Barlow;letter-spacing:.2px}
+.brand{display:flex;align-items:center;gap:11px;border:0;cursor:pointer;color:var(--ink);background:#fff;border-radius:999px;padding:4px 10px 4px 14px;box-shadow:0 2px 10px rgba(0,0,0,.18);white-space:nowrap;flex:none;height:38px}
+.brand img{width:29px;height:30px;object-fit:contain}
+.brand .wm{font:300 22px/1 "Hanken Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;color:rgb(160,143,166);letter-spacing:.2px}
 .brand .wm b{font-weight:800;color:var(--red);letter-spacing:.4px}
 .brand .chev{font-size:10px;color:var(--mute);margin-left:1px}
 /* scritta "nuova versione" in alto */
@@ -227,7 +227,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 #setp .sub{color:var(--mute);margin:6px 0}
 @media (max-width:600px){
   #bfig{height:90px}
-  .brand .wm{font-size:16px}
+  .brand .wm{font-size:20px}
   .pill{padding:6px 8px;font-size:12.5px}
 }
 @media (max-width:360px){ .pill .lbl{display:none} .tl{min-width:64px} }
@@ -250,7 +250,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <div id="map" role="application" aria-label="Mappa del traffico aereo"></div>
 
 <div class="top">
-  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (OpenStreetMap / rilievo)" title="Tocca per cambiare carta"><img src="https://static.wixstatic.com/media/c5abe3_c1d791189a7f4329b71d97aa666364a6.jpg/v1/fill/w_96,h_96,al_c,q_85/Pittogramma.jpg" alt="" onerror="this.remove()"><span class="wm">Voli<b>Amo</b></span></button>
+  <button class="brand" id="brand" type="button" aria-label="VoliAmo: cambia carta (OpenStreetMap / rilievo)" title="Tocca per cambiare carta"><span class="wm">VoliAmo</span><img src="logo.png" alt="" onerror="this.remove()"></button>
   <div class="pill" id="pill-ogn" title="Open Glider Network: FLARM, FANET, OGN tracker"><span class="dot" id="st-ogn"></span><span class="lbl">OGN</span> <span id="n-ogn">–</span></div>
   <div class="pill" id="pill-adsb" title="ADS-B / Mode-S"><span class="dot" id="st-adsb"></span><span class="lbl">ADS-B</span> <span id="n-adsb">–</span></div>
 </div>
@@ -304,7 +304,7 @@ table.w th:first-child,table.w td:first-child{text-align:left}
 <button id="locme" type="button" aria-label="Localizzami" aria-pressed="false" title="Localizzami: la carta ti segue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg></button>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.7</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v15.8</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>

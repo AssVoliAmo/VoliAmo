@@ -11,15 +11,16 @@
 <title>VoliAmo · Archivio</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Hanken+Grotesk:wght@300;400&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#14202b;--mut:#5b6b78;--line:#dde3e8;--sea:#0a3a8c;--red:#d62828;--bg:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;font-family:Barlow,system-ui,sans-serif;color:var(--ink);background:#eef1f4}
 #map{position:fixed;inset:0}
 #brand{position:fixed;top:max(10px,env(safe-area-inset-top));left:10px;z-index:1000;border:0;background:var(--bg);border-radius:10px;
-  padding:7px 12px;font:600 19px "Barlow Condensed",sans-serif;color:var(--ink);cursor:pointer}
-#brand b{color:var(--sea)} #brand small{font:500 13px Barlow;color:var(--mut);margin-left:6px}
+  padding:5px 12px 5px 14px;display:flex;align-items:center;gap:11px;color:var(--ink);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#brand .wm{font:300 22px/1 "Hanken Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;color:rgb(160,143,166);letter-spacing:.2px} #brand img{width:29px;height:30px;object-fit:contain}
+#brand small{font:500 13px Barlow;color:var(--mut);margin-left:4px}
 #panel{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--bg);border-radius:14px 14px 0 0;
   padding:10px 12px calc(8px + env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
@@ -82,7 +83,7 @@ input.grow{flex:1}
 </head>
 <body>
 <div id="map"></div>
-<button id="brand" title="Cambia mappa">Voli<b>Amo</b><small>Archivio 7 giorni</small></button>
+<button id="brand" title="Cambia mappa"><span class="wm">VoliAmo</span><img src="logo.png" alt="" onerror="this.remove()"><small>Archivio 7 giorni</small></button>
 <span id="ver">ⓘ Info · v1.8</span>
 
 <div id="panel">
