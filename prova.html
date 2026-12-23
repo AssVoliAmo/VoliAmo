@@ -425,7 +425,7 @@ body.attr-open .leaflet-control-attribution::before{content:""}
 </div>
 <div id="setbg" hidden>
   <section id="setp" role="dialog" aria-modal="true" aria-labelledby="set-t">
-    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v19.0</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
+    <div class="bh"><h2 id="set-t">Informazioni <small style="font:500 13px Barlow;color:var(--mute)">VoliAmo v19.1</small></h2><button class="x" id="setclose" type="button" aria-label="Chiudi">×</button></div>
     <div class="warn"><b>Solo consapevolezza situazionale a terra.</b> I dati arrivano con ritardo e non tutti sono visibili. Non sostituisce FLARM, ADS-L o la vigilanza visiva in volo. Gli avvisi di traffico (con Localizzami) sono solo un aiuto in più: possono arrivare in ritardo o mancare.</div>
     <p class="sub" id="ddb-state">registro OGN non ancora caricato</p>
     <p class="sub" id="hist-state">Storico: in verifica…</p>
@@ -441,7 +441,7 @@ body.attr-open .leaflet-control-attribution::before{content:""}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const APP_VER = '19.0';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
+const APP_VER = '19.1';   // versione: cambiarla qui (e nel titolo delle Informazioni) a ogni aggiornamento
 {
 /* ---------- configurazione ---------- */
 const TYPES = {
@@ -3165,12 +3165,11 @@ $('flylist').addEventListener('click', e => {
 /* rotellina: velivolo (polari XCSoar), massa, MC, ala sporca, margini, vento */
 async function flyFillAc(){
   const L0 = await flyPolars(), o = n => `<option value="${esc(n[0])}">${esc(n[0])}</option>`;
-  // alianti: prima il DG-300 Elan, poi i più diffusi (ordine indicativo per numero di esemplari costruiti), poi tutti gli altri A–Z
-  const TOP = ['DG-300','Blanik L13','Ka 6 CR','Ka 8','LS-4','ASK-21','Std Cirrus','ASW-20','ASK-13','Discus','G 102 Astir CS','ASW-19','H-201 Std Libelle','G 103 Twin 2','Duo Discus','SZD-51-1 Junior','Pilatus B4 FG','ASK-23','LS-8 (15m)','LS-8 (18m)','Discus 2b','ASW-24','ASW-27','ASW-28 (15m)','ASW-28 (18m)','DG-1000 (20m)','ASG-29 (18m)','Ventus 2cx (18m)','LS-6 (15m)','SZD-50 Puchacz','Arcus','Nimbus 4','ASH-25','JS-3 (18m)','Ventus 3 (18m)','DG-808C (18m)','ASW-22B','Janus C FG','ASK-18','PW-5 Smyk','Taurus','Stemme S-10','Dimona'];
+  // alianti: prima il DG-300 Elan, poi tutti gli altri in ordine alfabetico
   const pg = L0.filter(x => /^Para/.test(x[0])), hg = L0.filter(x => /^(Delta|Swift)/.test(x[0])), gl = L0.filter(x => !isPG(x[0]));
-  const top = TOP.map(n => gl.find(x => x[0] === n)).filter(Boolean), rest = gl.filter(x => !TOP.includes(x[0])).sort((x, y) => x[0].localeCompare(y[0]));
+  const top = gl.filter(x => x[0] === 'DG-300'), rest = gl.filter(x => x[0] !== 'DG-300').sort((x, y) => x[0].localeCompare(y[0], 'it', {numeric:true}));
   const ol = n => `<option value="${esc(n[0])}">${n[0] === 'DG-300' ? 'DG-300 Elan' : esc(n[0])}</option>`;
-  $('flyac').innerHTML = `<optgroup label="Alianti più diffusi">${top.map(ol).join('')}</optgroup><optgroup label="Altri alianti e motoalianti (A–Z)">${rest.map(ol).join('')}</optgroup><optgroup label="Parapendio">${pg.map(o).join('')}</optgroup><optgroup label="Deltaplano">${hg.map(o).join('')}</optgroup>`;
+  $('flyac').innerHTML = `<optgroup label="Il tuo aliante">${top.map(ol).join('')}</optgroup><optgroup label="Alianti e motoalianti (A–Z)">${rest.map(ol).join('')}</optgroup><optgroup label="Parapendio">${pg.map(o).join('')}</optgroup><optgroup label="Deltaplano">${hg.map(o).join('')}</optgroup>`;
 }
 function flySetShow(){
   const P = flyPol(); if (!P) return;
